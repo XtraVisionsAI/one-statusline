@@ -25,9 +25,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # macos-latest is an arm64 runner; x86_64 is cross-compiled there. Not
+        # pinned to a version: GitHub retires old macOS images (macos-14 is gone).
         include:
-          - { target: aarch64-apple-darwin, os: macos-14, native: true }
-          - { target: x86_64-apple-darwin, os: macos-14, native: false }
+          - { target: aarch64-apple-darwin, os: macos-latest, native: true }
+          - { target: x86_64-apple-darwin, os: macos-latest, native: false }
           - { target: x86_64-unknown-linux-musl, os: ubuntu-24.04, native: true }
           - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, native: true }
     steps:
