@@ -216,7 +216,7 @@ impl Config {
                 "--help" | "-h" | "help" => cfg.action = Action::Help,
                 _ => {
                     let Some(body) = arg.strip_prefix("--") else {
-                        cfg.warnings.push(format!("未知参数 {arg}"));
+                        cfg.warnings.push(format!("unknown argument {arg}"));
                         continue;
                     };
                     let (key, inline) = match body.split_once('=') {
@@ -224,12 +224,12 @@ impl Config {
                         None => (body.to_string(), None),
                     };
                     if key != "config" && !KEYS.contains(&key.as_str()) {
-                        cfg.warnings.push(format!("未知参数 --{key}"));
+                        cfg.warnings.push(format!("unknown option --{key}"));
                         continue;
                     }
                     // 下一个参数若是另一个选项，说明当前选项漏了值。
                     let Some(value) = inline.or_else(|| it.next_if(|n| !n.starts_with("--"))) else {
-                        cfg.warnings.push(format!("--{key} 缺少值"));
+                        cfg.warnings.push(format!("--{key} requires a value"));
                         continue;
                     };
                     if key == "config" {
@@ -249,7 +249,7 @@ impl Config {
         if let Some(path) = path {
             match fs::read_to_string(&path) {
                 Ok(text) => cfg.apply_toml(&text),
-                Err(e) => cfg.warnings.push(format!("读取 {} 失败：{e}", path.display())),
+                Err(e) => cfg.warnings.push(format!("cannot read {}: {e}", path.display())),
             }
             cfg.config_path = Some(path);
         }
@@ -272,7 +272,7 @@ impl Config {
             Err(e) => {
                 let msg = e.to_string();
                 self.warnings
-                    .push(format!("配置文件解析失败：{}", msg.lines().next().unwrap_or("")));
+                    .push(format!("invalid config file: {}", msg.lines().next().unwrap_or("")));
                 return;
             }
         };
@@ -289,14 +289,14 @@ impl Config {
                             ("router", "cache_ttl") => "router-cache-ttl",
                             ("aws", "profile") => "aws-profile",
                             _ => {
-                                self.warnings.push(format!("配置文件中未知项 {k}.{sk}"));
+                                self.warnings.push(format!("unknown config key {k}.{sk}"));
                                 continue;
                             }
                         };
                         self.set(key, &toml_to_string(sv), &format!("{k}.{sk}"));
                     }
                 }
-                _ => self.warnings.push(format!("配置文件中未知项 {k}")),
+                _ => self.warnings.push(format!("unknown config key {k}")),
             }
         }
     }
@@ -304,7 +304,7 @@ impl Config {
     /// 校验并应用一个配置项；`src` 是它的来源，用于报错。
     fn set(&mut self, key: &str, val: &str, src: &str) {
         let val = val.trim();
-        let invalid = |expect: &str| format!("{src}={val} 无效（{expect}）");
+        let invalid = |expect: &str| format!("invalid {src}={val} (expected {expect})");
         let problem = match key {
             "mode" => match Mode::parse(val) {
                 Some(m) => {
@@ -330,7 +330,7 @@ impl Config {
                         self.segments = segs;
                         None
                     }
-                    _ => Some(invalid("dir,git,model,context,cost,credential 的子集")),
+                    _ => Some(invalid("a subset of dir,git,model,context,cost,credential")),
                 }
             }
             "router-cache-ttl" => match val.parse::<i64>() {
@@ -338,9 +338,9 @@ impl Config {
                     self.router_cache_ttl = n;
                     None
                 }
-                _ => Some(invalid("不小于 30 的秒数")),
+                _ => Some(invalid("seconds, at least 30")),
             },
-            _ if val.is_empty() => Some(invalid("不能为空")),
+            _ if val.is_empty() => Some(invalid("a non-empty value")),
             "router-url" => {
                 self.router_url = Some(val.to_string());
                 None
@@ -357,7 +357,7 @@ impl Config {
                 self.state_dir = expand(val);
                 None
             }
-            _ => Some(format!("未知配置项 {src}")),
+            _ => Some(format!("unknown setting {src}")),
         };
         self.warnings.extend(problem);
     }
@@ -375,7 +375,7 @@ impl Config {
             self.config_path
                 .as_ref()
                 .map(|p| p.display().to_string())
-                .unwrap_or_else(|| "(无)".into()),
+                .unwrap_or_else(|| "(none)".into()),
             self.mode.name(),
             if self.mode == Mode::Auto { format!(" → {}", resolved.name()) } else { String::new() },
             segs.join(","),

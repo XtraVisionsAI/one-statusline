@@ -13,7 +13,7 @@
 </div>
 
 ```
-◐ one-router │ ※ main ● ↑1 │ ✽ Fable 5.2 │ ◐ 45% · 90.4k/200k │ 💰 $1.23 · 今日 $8.40 │ 🔑 aws:global 44m↻
+◐ one-router │ ※ main ● ↑1 │ ✽ Fable 5.2 │ ◐ 45% · 90.4k/200k │ 💰 $1.23 · today $8.40 │ 🔑 aws:global 44m↻
 ```
 
 ## 特性
@@ -127,11 +127,11 @@ one-statusline --help
 
 第一个数字始终是**当前会话**的费用，第二个数字是汇总：
 
-- **bedrock / plain 模式** — 本机所有会话的今日合计（`--total month` 改为本月，`--total off` 只显示当前会话）。数据来自本地账本，只统计安装之后、本机产生的费用；金额是 Claude Code 按标价的估算值，不是云厂商账单。
+- **bedrock / plain 模式** — 本机所有会话的今日合计，显示为 `today`（`--total month` 改为本月，显示为 `month`；`--total off` 只显示当前会话）。数据来自本地账本，只统计安装之后、本机产生的费用；金额是 Claude Code 按标价的估算值，不是云厂商账单。
 - **router 模式** — 服务端返回的当期用量 / 预算，跨机器准确。
-  - key / user / team 三层预算中，显示最接近用尽的那一层；非 key 层会标出层名，如 `team 今日 $93.00/$100`。
-  - 周期名（本月 / 本周 / 今日）取该层的预算周期。
-  - 用量达预算 90% 变红，并显示额度何时恢复：`· 5h1m后重置`。
+  - key / user / team 三层预算中，显示最接近用尽的那一层；非 key 层会标出层名，如 `team today $93.00/$100`。
+  - 周期名（`month` / `week` / `today`）取该层的预算周期。
+  - 用量达预算 90% 变红，并显示额度何时恢复：`· resets in 5h1m`。
 
 ## 凭证有效期
 
@@ -142,12 +142,12 @@ one-statusline --help
 | 显示 | 含义 |
 | --- | --- |
 | `aws:<profile> 44m↻` | SSO access token 的剩余时间；`↻` 表示到期会自动续期 |
-| `aws:<profile> 待续期↻` | token 已到期，等待自动续期 |
-| `aws:<profile> 已过期` | 已到期且无法续期，需要 `aws sso login` |
+| `aws:<profile> renewing↻` | token 已到期，等待自动续期 |
+| `aws:<profile> expired` | 已到期且无法续期，需要 `aws sso login` |
 | `aws:<profile> 2h10m` | 临时密钥的剩余时间（<30 分钟黄，<10 分钟红） |
-| `aws:<profile> 长期` | 长期密钥 |
+| `aws:<profile> no expiry` | 长期密钥 |
 | `aws:<profile> ?` | 有凭证，但本地无法得知到期时间（如 `credential_process`） |
-| `aws:<profile> 未登录` | 没有找到该 profile 的 SSO token |
+| `aws:<profile> not logged in` | 没有找到该 profile 的 SSO token |
 
 > SSO 何时必须重新登录取决于 IAM Identity Center 的会话时长，本地无从得知，所以显示的是 access token 的剩余时间。
 
@@ -158,14 +158,14 @@ one-statusline --help
 | 显示 | 含义 |
 | --- | --- |
 | `<host> 3d4h` | key 的剩余有效期（<30 分钟黄，<10 分钟红），按网关时间计算，不受本机时钟偏差影响 |
-| `<host> 长期` | key 不会过期 |
-| `<host> 已轮换·请更换 key 2d1h` | 已签发新 key，这把只在宽限期内可用（不足一天变红） |
-| `<host> 已过期` / `已停用` / `IP 不允许` / `key 无效` | key 不可用及原因 |
-| `<host> 预算用尽(user)` | 括号里是用尽的那一层 |
-| `<host> 不可达` / `…` | 网关连不上 / 首次拉取中 |
-| `router 未配置` | 指定了 router 模式，但没有网关地址或 key |
+| `<host> no expiry` | key 不会过期 |
+| `<host> rotated, switch key 2d1h` | 已签发新 key，这把只在宽限期内可用（不足一天变红） |
+| `<host> expired` / `disabled` / `IP not allowed` / `invalid key` | key 不可用及原因 |
+| `<host> over budget (user)` | 括号里是用尽的那一层 |
+| `<host> unreachable` / `…` | 网关连不上 / 首次拉取中 |
+| `router not configured` | 指定了 router 模式，但没有网关地址或 key |
 
-不提供 `/v1/key` 的旧版 one-router 会自动退回 `GET /v1/usage`：只显示 `有效` 和 key 层用量，没有倒计时。
+不提供 `/v1/key` 的旧版 one-router 会自动退回 `GET /v1/usage`：只显示 `valid` 和 key 层用量，没有倒计时。
 
 ## 工作原理
 

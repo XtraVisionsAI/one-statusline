@@ -139,9 +139,9 @@ fn cost_segment(cfg: &Config, input: &Value, now: i64, router: Option<&router::S
     // 显示的是最接近用尽的那一层（key / user / team）。
     if let Some(b) = router.and_then(|r| r.budget.as_ref()) {
         let period = match b.period.as_deref() {
-            Some("weekly") => "本周",
-            Some("daily") => "今日",
-            _ => "本月",
+            Some("weekly") => "week",
+            Some("daily") => "today",
+            _ => "month",
         };
         // user / team 层的用量不只是这把 key 的，标出层名以免误读。
         let layer = if b.scope == "key" { String::new() } else { format!("{} ", b.scope) };
@@ -152,7 +152,7 @@ fn cost_segment(cfg: &Config, input: &Value, now: i64, router: Option<&router::S
                 color = C_BAD;
                 // 快用完或已用尽时，告诉用户额度何时恢复。
                 if let Some(rem) = b.resets_at.map(|t| t - now).filter(|r| *r > 0) {
-                    text.push_str(&format!(" · {}后重置", fmt_duration(rem)));
+                    text.push_str(&format!(" · resets in {}", fmt_duration(rem)));
                 }
             }
         }
@@ -162,10 +162,10 @@ fn cost_segment(cfg: &Config, input: &Value, now: i64, router: Option<&router::S
     // 否则用本地账本汇总本机所有会话。
     if cfg.total == Total::Month {
         let total = ledger::sum(&dir, &today[..7]);
-        text.push_str(&format!(" · 本月 {}", fmt_usd(total)));
+        text.push_str(&format!(" · month {}", fmt_usd(total)));
     } else {
         let total = ledger::sum(&dir, &today);
-        text.push_str(&format!(" · 今日 {}", fmt_usd(total)));
+        text.push_str(&format!(" · today {}", fmt_usd(total)));
     }
     seg("💰", color, &text, color)
 }
@@ -186,21 +186,21 @@ fn credential_segment(cred: &Credential, now: i64) -> String {
                     (d, C_OK)
                 }
             } else if *renewable {
-                ("待续期↻".to_string(), C_WARN)
+                ("renewing↻".to_string(), C_WARN)
             } else {
-                ("已过期".to_string(), C_BAD)
+                ("expired".to_string(), C_BAD)
             }
         }
-        Expiry::Never => ("长期".to_string(), C_OK),
+        Expiry::Never => ("no expiry".to_string(), C_OK),
         Expiry::Unknown => ("?".to_string(), C_OK),
         Expiry::Invalid(why) => (why.clone(), C_BAD),
         Expiry::Pending => ("…".to_string(), C_OK),
-        Expiry::Valid => ("有效".to_string(), C_OK),
+        Expiry::Valid => ("valid".to_string(), C_OK),
         Expiry::Rotated(exp) => {
             let rem = exp.map(|t| t - now).filter(|r| *r > 0);
             let text = match rem {
-                Some(r) => format!("已轮换·请更换 key {}", fmt_duration(r)),
-                None => "已轮换·请更换 key".to_string(),
+                Some(r) => format!("rotated, switch key {}", fmt_duration(r)),
+                None => "rotated, switch key".to_string(),
             };
             // 不到一天就要失效时升级为红色。
             (text, if rem.is_some_and(|r| r >= 86400) { C_WARN } else { C_BAD })
@@ -210,25 +210,25 @@ fn credential_segment(cred: &Credential, now: i64) -> String {
 }
 
 const HELP: &str = "\
-用法：由 Claude Code 通过 settings.json 的 statusLine.command 调用，
-从 stdin 读取状态 JSON 并输出一行状态栏。
+Usage: invoked by Claude Code via statusLine.command in settings.json.
+Reads the session state as JSON from stdin and prints one status line.
 
-选项（优先级：命令行 > 环境变量 > 配置文件 > 默认值）：
-  --mode <auto|bedrock|router|plain>   凭证/计费数据来源（默认 auto）
-  --total <today|month|off>            本地账本汇总口径（默认 today）
-  --segments <a,b,...>                 显示哪些段及顺序：
+Options (precedence: flags > environment > config file > defaults):
+  --mode <auto|bedrock|router|plain>   where credential/cost data comes from (default: auto)
+  --total <today|month|off>            local ledger total (default: today)
+  --segments <a,b,...>                 segments to show, in order:
                                        dir,git,model,context,cost,credential
-  --router-url <url>                   网关地址（默认 ANTHROPIC_BASE_URL）
-  --router-key-env <VAR>               存放 API key 的环境变量名
-  --router-cache-ttl <秒>              网关数据缓存时长（默认 180）
-  --aws-profile <name>                 覆盖 AWS_PROFILE
-  --state-dir <dir>                    状态/缓存目录（默认 ~/.cache/one-statusline）
-  --config <file>                      配置文件（默认 ~/.claude/one-statusline/config.toml）
-  --print-config                       打印生效的配置并退出
-  -V, --version, version               打印版本
-  -h, --help, help                     打印本帮助
+  --router-url <url>                   gateway URL (default: ANTHROPIC_BASE_URL)
+  --router-key-env <VAR>               environment variable holding the API key
+  --router-cache-ttl <seconds>         gateway data cache lifetime (default: 180)
+  --aws-profile <name>                 override AWS_PROFILE
+  --state-dir <dir>                    state/cache directory (default: ~/.cache/one-statusline)
+  --config <file>                      config file (default: ~/.claude/one-statusline/config.toml)
+  --print-config                       print the effective configuration and exit
+  -V, --version, version               print version
+  -h, --help, help                     print this help
 
-环境变量：ONE_STATUSLINE_MODE / _TOTAL / _SEGMENTS / _DIR / _CONFIG";
+Environment: ONE_STATUSLINE_MODE / _TOTAL / _SEGMENTS / _DIR / _CONFIG";
 
 /// auto 模式按环境判断：Bedrock 开关 > 已配置网关 > plain。
 fn resolve_mode(cfg: &Config) -> Mode {
@@ -307,7 +307,7 @@ fn main() {
                     Mode::Bedrock => Some(aws::credential(cfg.aws_profile.as_deref())),
                     // 显式 router 模式但缺地址或 key 时要明确提示，而不是悄悄不显示。
                     Mode::Router => Some(router_snap.as_ref().map(|r| r.credential()).unwrap_or(
-                        Credential { label: "router".into(), expiry: Expiry::Invalid("未配置".into()) },
+                        Credential { label: "router".into(), expiry: Expiry::Invalid("not configured".into()) },
                     )),
                     Mode::Plain | Mode::Auto => None,
                 };

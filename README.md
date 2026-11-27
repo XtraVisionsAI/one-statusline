@@ -13,10 +13,8 @@
 </div>
 
 ```
-◐ one-router │ ※ main ● ↑1 │ ✽ Fable 5.2 │ ◐ 45% · 90.4k/200k │ 💰 $1.23 · 今日 $8.40 │ 🔑 aws:global 44m↻
+◐ one-router │ ※ main ● ↑1 │ ✽ Fable 5.2 │ ◐ 45% · 90.4k/200k │ 💰 $1.23 · today $8.40 │ 🔑 aws:global 44m↻
 ```
-
-> **Note:** status labels are currently printed in Chinese (for example `今日` = today, `已过期` = expired). Every label is explained in the tables below.
 
 ## Features
 
@@ -129,11 +127,11 @@ one-statusline --help
 
 The first number is always the **current session**. The second is a total:
 
-- **bedrock / plain mode** — today's total across all sessions on this machine, labelled `今日` (`--total month` switches to this month, `本月`; `--total off` shows the session only). It comes from a local ledger, so it only covers spend on this machine since installation. Amounts are Claude Code's list-price estimates, not your cloud bill.
+- **bedrock / plain mode** — today's total across all sessions on this machine, labelled `today` (`--total month` switches to this month, `month`; `--total off` shows the session only). It comes from a local ledger, so it only covers spend on this machine since installation. Amounts are Claude Code's list-price estimates, not your cloud bill.
 - **router mode** — the usage / budget for the current period as reported by the server, accurate across machines.
-  - Of the key, user, and team budget layers, the one closest to its limit is shown. Layers other than the key are named, e.g. `team 今日 $93.00/$100`.
-  - The period label follows that layer's budget period: `本月` (this month), `本周` (this week), or `今日` (today).
-  - At 90% of the budget the segment turns red and shows when the budget resets: `· 5h1m后重置` (resets in 5h1m).
+  - Of the key, user, and team budget layers, the one closest to its limit is shown. Layers other than the key are named, e.g. `team today $93.00/$100`.
+  - The period label follows that layer's budget period: `month`, `week`, or `today`.
+  - At 90% of the budget the segment turns red and shows when the budget resets: `· resets in 5h1m`.
 
 ## Credential expiry
 
@@ -144,12 +142,12 @@ Reads local AWS configuration only; no AWS API calls are made.
 | Display | Meaning |
 | --- | --- |
 | `aws:<profile> 44m↻` | Time left on the SSO access token. `↻` means it renews automatically |
-| `aws:<profile> 待续期↻` | Token has expired and is waiting to be renewed |
-| `aws:<profile> 已过期` | Expired and cannot renew — run `aws sso login` |
+| `aws:<profile> renewing↻` | Token has expired and is waiting to be renewed |
+| `aws:<profile> expired` | Expired and cannot renew — run `aws sso login` |
 | `aws:<profile> 2h10m` | Time left on temporary credentials (yellow under 30 min, red under 10 min) |
-| `aws:<profile> 长期` | Long-lived static key |
+| `aws:<profile> no expiry` | Long-lived static key |
 | `aws:<profile> ?` | Credentials exist, but their expiry is not available locally (e.g. `credential_process`) |
-| `aws:<profile> 未登录` | No SSO token found for the profile |
+| `aws:<profile> not logged in` | No SSO token found for the profile |
 
 > When an SSO session must be re-authenticated depends on the session duration set in IAM Identity Center, which is not available locally. The time shown is therefore that of the access token.
 
@@ -160,17 +158,17 @@ Polls one-router's `GET /v1/key` in the background every 180 seconds. That endpo
 | Display | Meaning |
 | --- | --- |
 | `<host> 3d4h` | Time left before the key expires (yellow under 30 min, red under 10 min). Computed from gateway time, so local clock skew does not matter |
-| `<host> 长期` | The key never expires |
-| `<host> 已轮换·请更换 key 2d1h` | The key has been rotated — switch to the new one. This key only works for the remaining grace period (red under one day) |
-| `<host> 已过期` | Key expired |
-| `<host> 已停用` | Key, its owner, or its team is deactivated |
-| `<host> 预算用尽(user)` | Budget exhausted; the layer in parentheses is the one that ran out |
-| `<host> IP 不允许` | Client address is not on the key's allowlist |
-| `<host> key 无效` | Invalid key |
-| `<host> 不可达` / `…` | Gateway unreachable / first fetch in progress |
-| `router 未配置` | Router mode was requested but no gateway URL or key is available |
+| `<host> no expiry` | The key never expires |
+| `<host> rotated, switch key 2d1h` | The key has been rotated — switch to the new one. This key only works for the remaining grace period (red under one day) |
+| `<host> expired` | Key expired |
+| `<host> disabled` | Key, its owner, or its team is deactivated |
+| `<host> over budget (user)` | Budget exhausted; the layer in parentheses is the one that ran out |
+| `<host> IP not allowed` | Client address is not on the key's allowlist |
+| `<host> invalid key` | Invalid key |
+| `<host> unreachable` / `…` | Gateway unreachable / first fetch in progress |
+| `router not configured` | Router mode was requested but no gateway URL or key is available |
 
-Older one-router versions without `/v1/key` fall back to `GET /v1/usage` automatically: the segment shows `有效` (valid) and key-level usage only, with no countdown.
+Older one-router versions without `/v1/key` fall back to `GET /v1/usage` automatically: the segment shows `valid` and key-level usage only, with no countdown.
 
 ## How it works
 

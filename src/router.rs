@@ -201,21 +201,21 @@ impl Snapshot {
     fn auth_failure(&self) -> String {
         let msg = self.error_message.as_deref().unwrap_or("");
         let text = match self.error_code.as_deref() {
-            Some("expired_key") => "已过期",
-            Some("inactive_key" | "inactive_owner" | "inactive_team") => "已停用",
+            Some("expired_key") => "expired",
+            Some("inactive_key" | "inactive_owner" | "inactive_team") => "disabled",
             Some("budget_exceeded") => {
                 return match &self.error_scope {
-                    Some(scope) => format!("预算用尽({scope})"),
-                    None => "预算用尽".to_string(),
+                    Some(scope) => format!("over budget ({scope})"),
+                    None => "over budget".to_string(),
                 }
             }
-            Some("ip_not_allowed") => "IP 不允许",
-            Some(_) => "key 无效",
-            None if msg.contains("expired") => "已过期",
-            None if msg.contains("inactive") || msg.contains("deactivated") => "已停用",
-            None if msg.contains("budget") => "预算用尽",
-            None if msg.contains("address is not allowed") => "IP 不允许",
-            None => "key 无效",
+            Some("ip_not_allowed") => "IP not allowed",
+            Some(_) => "invalid key",
+            None if msg.contains("expired") => "expired",
+            None if msg.contains("inactive") || msg.contains("deactivated") => "disabled",
+            None if msg.contains("budget") => "over budget",
+            None if msg.contains("address is not allowed") => "IP not allowed",
+            None => "invalid key",
         };
         text.to_string()
     }
@@ -226,9 +226,9 @@ impl Snapshot {
             // 旧版网关：只能确认 key 可用。
             Some(200) if self.legacy => Expiry::Valid,
             // /v1/key 的 200 不代表可用，按 过期 > 预算用尽 > 已轮换 > 正常 判断。
-            Some(200) if self.expired => Expiry::Invalid("已过期".to_string()),
+            Some(200) if self.expired => Expiry::Invalid("expired".to_string()),
             Some(200) => match &self.budget {
-                Some(b) if b.exhausted => Expiry::Invalid(format!("预算用尽({})", b.scope)),
+                Some(b) if b.exhausted => Expiry::Invalid(format!("over budget ({})", b.scope)),
                 _ if self.rotated => Expiry::Rotated(self.expires_at),
                 _ => match self.expires_at {
                     Some(t) => Expiry::At(t, false),
@@ -236,7 +236,7 @@ impl Snapshot {
                 },
             },
             Some(401) | Some(403) => Expiry::Invalid(self.auth_failure()),
-            Some(0) => Expiry::Invalid("不可达".to_string()),
+            Some(0) => Expiry::Invalid("unreachable".to_string()),
             // /v1/key 和 /v1/usage 都没有：不是 one-router，只显示网关名。
             Some(404) | Some(405) => Expiry::Unknown,
             Some(code) => Expiry::Invalid(format!("HTTP {code}")),
@@ -383,14 +383,14 @@ mod tests {
             json!({ "object": "key", "key_id": "kid", "key_display": "sk", "server_time": SERVER,
                     "expires_at": SERVER - 60, "expired": true, "rotated": true, "budgets": [] }),
         );
-        assert_eq!(invalid(&expired), "已过期");
+        assert_eq!(invalid(&expired), "expired");
         assert_eq!(expired.budget, None);
 
         // 预算用尽：200 + 某层 exhausted，即使比例更低的层排在前面。
         let mut body = key_body(json!({}));
         body["budgets"][1]["used"] = json!(50.0);
         body["budgets"][1]["exhausted"] = json!(true);
-        assert_eq!(invalid(&key_snap(200, body)), "预算用尽(user)");
+        assert_eq!(invalid(&key_snap(200, body)), "over budget (user)");
     }
 
     #[test]
@@ -447,20 +447,20 @@ mod tests {
             invalid(&key_snap(403, json!({ "type": "error", "error": e })))
         };
         // code 与 message 矛盾时以 code 为准。
-        assert_eq!(err(Some("expired_key"), None, "whatever budget"), "已过期");
+        assert_eq!(err(Some("expired_key"), None, "whatever budget"), "expired");
         for code in ["inactive_key", "inactive_owner", "inactive_team"] {
-            assert_eq!(err(Some(code), None, ""), "已停用");
+            assert_eq!(err(Some(code), None, ""), "disabled");
         }
-        assert_eq!(err(Some("budget_exceeded"), Some("team"), ""), "预算用尽(team)");
-        assert_eq!(err(Some("budget_exceeded"), None, ""), "预算用尽");
-        assert_eq!(err(Some("ip_not_allowed"), None, ""), "IP 不允许");
-        assert_eq!(err(Some("invalid_key"), None, ""), "key 无效");
+        assert_eq!(err(Some("budget_exceeded"), Some("team"), ""), "over budget (team)");
+        assert_eq!(err(Some("budget_exceeded"), None, ""), "over budget");
+        assert_eq!(err(Some("ip_not_allowed"), None, ""), "IP not allowed");
+        assert_eq!(err(Some("invalid_key"), None, ""), "invalid key");
         // 旧版网关没有 code：退回文本匹配。
-        assert_eq!(err(None, None, "API key expired."), "已过期");
-        assert_eq!(err(None, None, "API key is inactive: budget_exceeded"), "已停用");
-        assert_eq!(err(None, None, "Budget exceeded for this API key."), "预算用尽");
-        assert_eq!(err(None, None, "Client address is not allowed for this API key."), "IP 不允许");
-        assert_eq!(err(None, None, "Invalid API key."), "key 无效");
+        assert_eq!(err(None, None, "API key expired."), "expired");
+        assert_eq!(err(None, None, "API key is inactive: budget_exceeded"), "disabled");
+        assert_eq!(err(None, None, "Budget exceeded for this API key."), "over budget");
+        assert_eq!(err(None, None, "Client address is not allowed for this API key."), "IP not allowed");
+        assert_eq!(err(None, None, "Invalid API key."), "invalid key");
     }
 
     #[test]
@@ -486,7 +486,7 @@ mod tests {
                 Some(&json!({ "fetched_at": FETCHED, "api": "usage", "http": http, "body": null })),
             )
         };
-        assert_eq!(invalid(&usage(0)), "不可达");
+        assert_eq!(invalid(&usage(0)), "unreachable");
         assert_eq!(invalid(&usage(502)), "HTTP 502");
         // /v1/key 404 之后 /v1/usage 也 404：不是 one-router。
         assert!(matches!(usage(404).credential().expiry, Expiry::Unknown));

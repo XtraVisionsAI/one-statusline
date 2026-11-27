@@ -100,7 +100,7 @@ fn sso_token(start_url: &str) -> Expiry {
     }
     match best {
         Some((exp, renewable)) => Expiry::At(exp, renewable),
-        None => Expiry::Invalid("未登录".to_string()),
+        None => Expiry::Invalid("not logged in".to_string()),
     }
 }
 
@@ -134,7 +134,7 @@ fn resolve(profile: &str, config: &Ini, creds: &Ini, depth: u8) -> Expiry {
         .unwrap_or(match cfg_section {
             Some(_) => Expiry::Unknown, // credential_process 等，本地无法得知。
             None if creds.contains_key(profile) => Expiry::Unknown,
-            None => Expiry::Invalid("无此 profile".to_string()),
+            None => Expiry::Invalid("no such profile".to_string()),
         })
 }
 
