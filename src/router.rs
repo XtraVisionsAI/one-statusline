@@ -84,7 +84,7 @@ fn host_of(base: &str) -> String {
 fn cache_path(cfg: &Config, base: &str, key: &str) -> PathBuf {
     // FNV-1a：缓存按 (网关, key) 区分，文件名中不出现 key 本身。
     let mut h: u64 = 0xcbf29ce484222325;
-    for b in base.bytes().chain([b'\n']).chain(key.bytes()) {
+    for b in base.bytes().chain(*b"\n").chain(key.bytes()) {
         h = (h ^ b as u64).wrapping_mul(0x100000001b3);
     }
     cfg.state_dir.join(format!("router-{h:016x}.json"))

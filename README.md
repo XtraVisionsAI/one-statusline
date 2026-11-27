@@ -38,25 +38,45 @@
 
 ## Installation
 
-Requires the [Rust toolchain](https://rustup.rs). `git` is needed at runtime, and `curl` for router mode (Windows 10 and later ship `curl.exe`). Runs on macOS, Linux, and Windows.
+### macOS and Linux
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/XtraVisionsAI/one-statusline/main/install.sh | sh
+```
+
+The installer downloads the prebuilt binary for your platform from [GitHub Releases](https://github.com/XtraVisionsAI/one-statusline/releases), verifies its SHA-256 checksum, copies it to `~/.claude/one-statusline/one-statusline`, and points `statusLine` in `~/.claude/settings.json` at it. The previous `settings.json` is backed up as `settings.json.bak-<timestamp>`; nothing else in the file changes. Start a new Claude Code session to see it. No configuration is required — the mode is chosen from your environment.
+
+If `settings.json` already has a different status line, the installer stops and shows it. To replace it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/XtraVisionsAI/one-statusline/main/install.sh | sh -s -- --force
+```
+
+Run the same command again to upgrade.
+
+| Environment variable | Description |
+| --- | --- |
+| `ONE_STATUSLINE_VERSION` | Version to install, e.g. `0.2.0`. Default: the latest release |
+| `ONE_STATUSLINE_DOWNLOAD_URL` | Base URL to download from instead of GitHub, e.g. an internal mirror. It must serve `<base>/latest/download/<file>` and `<base>/download/v<version>/<file>`, the same layout as `https://github.com/XtraVisionsAI/one-statusline/releases` |
+
+Prefer to read the script first? Download it, inspect it, then run `sh install.sh`.
+
+Runtime requirements: `git`, and `curl` for router mode.
+
+### Windows, or from source
+
+Requires the [Rust toolchain](https://rustup.rs). Windows 10 and later ship the `curl.exe` that router mode needs.
 
 ```sh
 cargo install --git https://github.com/XtraVisionsAI/one-statusline
+one-statusline install
 ```
 
-Or build from source:
+`one-statusline install` does the same setup as the installer: it copies itself to `~/.claude/one-statusline/` and updates `settings.json`.
 
-```sh
-git clone https://github.com/XtraVisionsAI/one-statusline.git
-cd one-statusline
-cargo build --release
-mkdir -p ~/.claude/one-statusline
-cp target/release/one-statusline ~/.claude/one-statusline/
-```
+### Manual setup
 
-## Quick start
-
-Point the status line at the binary in `~/.claude/settings.json` (`cargo install` puts it at `~/.cargo/bin/one-statusline`):
+To manage `settings.json` yourself, point `statusLine` at the binary:
 
 ```json
 {
@@ -68,7 +88,13 @@ Point the status line at the binary in `~/.claude/settings.json` (`cargo install
 }
 ```
 
-Restart Claude Code. No configuration is required — the mode is chosen from your environment.
+### Uninstall
+
+```sh
+~/.claude/one-statusline/one-statusline uninstall
+```
+
+This removes the `statusLine` entry (only if it points to one-statusline, backing up `settings.json` first) and the installed binary. The cost ledger in `~/.cache/one-statusline` is kept; delete it if you no longer need it.
 
 ## Modes
 
@@ -188,6 +214,18 @@ echo '{"cwd":"'$PWD'","model":{"display_name":"Fable 5.2"},"cost":{"total_cost_u
 ```
 
 `--state-dir` isolates test data so the real ledger is left untouched.
+
+### Releasing
+
+1. Set the new `version` in `Cargo.toml`, run `cargo build` to update `Cargo.lock`, and commit.
+2. Tag and push:
+
+   ```sh
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+The [Release workflow](.github/workflows/release.yml) checks that the tag matches `Cargo.toml`, builds macOS (arm64, x86_64) and Linux (x86_64, arm64; statically linked against musl), and publishes a GitHub Release with one `.tar.gz` per platform plus `SHA256SUMS`. Tags with a hyphen, such as `v0.2.0-rc.1`, are published as pre-releases, which the installer's default "latest" ignores.
 
 ## License
 

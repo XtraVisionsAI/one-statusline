@@ -9,6 +9,7 @@
 mod aws;
 mod config;
 mod git;
+mod install;
 mod ledger;
 mod router;
 mod util;
@@ -213,6 +214,12 @@ const HELP: &str = "\
 Usage: invoked by Claude Code via statusLine.command in settings.json.
 Reads the session state as JSON from stdin and prints one status line.
 
+Commands:
+  install [--force]                    copy this binary to ~/.claude/one-statusline/ and point
+                                       statusLine in ~/.claude/settings.json at it (the file is
+                                       backed up first); --force replaces another status line
+  uninstall                            remove that statusLine entry and the installed binary
+
 Options (precedence: flags > environment > config file > defaults):
   --mode <auto|bedrock|router|plain>   where credential/cost data comes from (default: auto)
   --total <today|month|off>            local ledger total (default: today)
@@ -253,6 +260,8 @@ fn main() {
         Action::Version => return println!("one-statusline {}", env!("CARGO_PKG_VERSION")),
         Action::Help => return println!("one-statusline {}\n\n{HELP}", env!("CARGO_PKG_VERSION")),
         Action::PrintConfig => return print!("{}", cfg.describe(mode)),
+        Action::Install => std::process::exit(install::install(cfg.force)),
+        Action::Uninstall => std::process::exit(install::uninstall(&cfg.state_dir)),
         Action::Render => {}
     }
 

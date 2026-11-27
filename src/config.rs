@@ -47,6 +47,8 @@ pub enum Action {
     PrintConfig,
     Version,
     Help,
+    Install,
+    Uninstall,
 }
 
 impl Mode {
@@ -115,6 +117,8 @@ impl Seg {
 
 pub struct Config {
     pub action: Action,
+    /// `install --force`：替换已有的其它状态栏。
+    pub force: bool,
     pub mode: Mode,
     pub total: Total,
     pub segments: Vec<Seg>,
@@ -172,6 +176,7 @@ impl Config {
     fn defaults() -> Self {
         Config {
             action: Action::Render,
+            force: false,
             mode: Mode::Auto,
             total: Total::Today,
             segments: Seg::ALL.to_vec(),
@@ -214,6 +219,9 @@ impl Config {
                 "--print-config" => cfg.action = Action::PrintConfig,
                 "--version" | "-V" | "version" => cfg.action = Action::Version,
                 "--help" | "-h" | "help" => cfg.action = Action::Help,
+                "install" => cfg.action = Action::Install,
+                "uninstall" => cfg.action = Action::Uninstall,
+                "--force" => cfg.force = true,
                 _ => {
                     let Some(body) = arg.strip_prefix("--") else {
                         cfg.warnings.push(format!("unknown argument {arg}"));
@@ -499,6 +507,10 @@ profile = "work"
         for flag in ["--help", "-h", "help"] {
             assert_eq!(load(&[flag], &[], None).action, Action::Help);
         }
+        let c = load(&["install", "--force"], &[], None);
+        assert_eq!((c.action, c.force, c.warnings.len()), (Action::Install, true, 0));
+        assert_eq!(load(&["uninstall"], &[], None).action, Action::Uninstall);
+        assert!(!load(&["install"], &[], None).force);
     }
 
     #[test]

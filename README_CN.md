@@ -38,25 +38,45 @@
 
 ## 安装
 
-需要 [Rust 工具链](https://rustup.rs)。运行时依赖 `git`；router 模式另需 `curl`（Windows 10 及以上自带 `curl.exe`）。支持 macOS、Linux 和 Windows。
+### macOS 和 Linux
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/XtraVisionsAI/one-statusline/main/install.sh | sh
+```
+
+安装脚本从 [GitHub Releases](https://github.com/XtraVisionsAI/one-statusline/releases) 下载对应平台的预编译程序，校验 SHA-256 后复制到 `~/.claude/one-statusline/one-statusline`，并把 `~/.claude/settings.json` 中的 `statusLine` 指向它。原来的 `settings.json` 会备份为 `settings.json.bak-<时间戳>`，文件里的其它配置不会改动。新开一个 Claude Code 会话即可看到效果。不需要任何配置，它会按环境自动选择模式。
+
+如果 `settings.json` 里已经配了别的状态栏，安装脚本会停下并显示它。要替换的话：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/XtraVisionsAI/one-statusline/main/install.sh | sh -s -- --force
+```
+
+升级时再执行一次同样的命令即可。
+
+| 环境变量 | 说明 |
+| --- | --- |
+| `ONE_STATUSLINE_VERSION` | 要安装的版本，如 `0.2.0`。默认为最新版本 |
+| `ONE_STATUSLINE_DOWNLOAD_URL` | 用于替代 GitHub 的下载地址，比如内部镜像。需要提供 `<base>/latest/download/<文件>` 和 `<base>/download/v<版本>/<文件>`，目录结构与 `https://github.com/XtraVisionsAI/one-statusline/releases` 相同 |
+
+想先看过脚本再运行？可以先下载、检查，再执行 `sh install.sh`。
+
+运行时依赖：`git`；router 模式另需 `curl`。
+
+### Windows，或从源码安装
+
+需要 [Rust 工具链](https://rustup.rs)。Windows 10 及以上自带 router 模式需要的 `curl.exe`。
 
 ```sh
 cargo install --git https://github.com/XtraVisionsAI/one-statusline
+one-statusline install
 ```
 
-或者从源码构建：
+`one-statusline install` 做的事和安装脚本相同：把自己复制到 `~/.claude/one-statusline/`，并修改 `settings.json`。
 
-```sh
-git clone https://github.com/XtraVisionsAI/one-statusline.git
-cd one-statusline
-cargo build --release
-mkdir -p ~/.claude/one-statusline
-cp target/release/one-statusline ~/.claude/one-statusline/
-```
+### 手动配置
 
-## 快速开始
-
-在 `~/.claude/settings.json` 中把状态栏指向它（`cargo install` 安装的路径是 `~/.cargo/bin/one-statusline`）：
+想自己管理 `settings.json` 的话，把 `statusLine` 指向程序即可：
 
 ```json
 {
@@ -68,7 +88,13 @@ cp target/release/one-statusline ~/.claude/one-statusline/
 }
 ```
 
-重新打开 Claude Code 即可。不需要任何配置，它会按环境自动选择模式。
+### 卸载
+
+```sh
+~/.claude/one-statusline/one-statusline uninstall
+```
+
+它会删除 `statusLine` 配置（仅当它指向 one-statusline 时，删除前先备份 `settings.json`）和安装的程序。`~/.cache/one-statusline` 里的计费账本会保留，不需要的话可以手动删除。
 
 ## 模式
 
@@ -185,6 +211,18 @@ echo '{"cwd":"'$PWD'","model":{"display_name":"Fable 5.2"},"cost":{"total_cost_u
 ```
 
 `--state-dir` 用于隔离测试数据，避免写入真实账本。
+
+### 发版
+
+1. 修改 `Cargo.toml` 中的 `version`，运行一次 `cargo build` 更新 `Cargo.lock`，然后提交。
+2. 打 tag 并推送：
+
+   ```sh
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+[Release workflow](.github/workflows/release.yml) 会检查 tag 与 `Cargo.toml` 的版本一致，编译 macOS（arm64、x86_64）和 Linux（x86_64、arm64，musl 静态链接），然后发布 GitHub Release，包含每个平台的 `.tar.gz` 和 `SHA256SUMS`。带连字符的 tag（如 `v0.2.0-rc.1`）会作为预发布版本发布，安装脚本默认的 latest 不会选中它。
 
 ## License
 
