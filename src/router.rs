@@ -11,12 +11,11 @@ use serde_json::{json, Value};
 use std::env;
 use std::fs;
 use std::io::Write;
-use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use crate::config::{Config, Mode};
-use crate::util::{civil_from_days, now_secs, write_atomic};
+use crate::util::{civil_from_days, hide_console, now_secs, write_atomic};
 use crate::{Credential, Expiry};
 
 const LOCK_TTL: i64 = 15;
@@ -254,14 +253,30 @@ fn spawn_refresh(cfg: &Config, cache: &std::path::Path, now: i64) {
     }
     write_atomic(&lock, &now.to_string());
     let Ok(exe) = env::current_exe() else { return };
-    let _ = Command::new(exe)
-        .args(&cfg.raw_args) // 子进程用同一份参数加载配置。
+    let mut cmd = Command::new(exe);
+    cmd.args(&cfg.raw_args) // 子进程用同一份参数加载配置。
         .arg("--refresh-router")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0) // 脱离状态栏进程组，渲染进程退出/被取消后仍能完成。
-        .spawn();
+        .stderr(Stdio::null());
+    detach(&mut cmd);
+    let _ = cmd.spawn();
+}
+
+/// 让后台刷新进程脱离状态栏：渲染进程退出或被取消后它仍能完成。
+fn detach(cmd: &mut Command) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        // 新进程组：不随状态栏进程收到 Ctrl+C；同时不弹出控制台窗口。
+        use std::os::windows::process::CommandExt;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        cmd.creation_flags(CREATE_NEW_PROCESS_GROUP | crate::util::CREATE_NO_WINDOW);
+    }
 }
 
 /// `--refresh-router` 入口：同步拉取并写缓存。
@@ -287,13 +302,14 @@ pub fn refresh(cfg: &Config) {
 }
 
 fn fetch(url: &str, key: &str) -> Option<(i64, Value)> {
-    let mut child = Command::new("curl")
-        .args(["-sS", "--max-time", "5", "-w", "\n%{http_code}", "-K", "-", url])
+    // Windows 10 1803 起系统自带 curl.exe。
+    let mut cmd = Command::new("curl");
+    cmd.args(["-sS", "--max-time", "5", "-w", "\n%{http_code}", "-K", "-", url])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
+        .stderr(Stdio::null());
+    hide_console(&mut cmd);
+    let mut child = cmd.spawn().ok()?;
     // key 通过 stdin 的 curl 配置传入，不出现在进程参数（ps）里。
     let escaped = key.replace('\\', "\\\\").replace('"', "\\\"");
     child

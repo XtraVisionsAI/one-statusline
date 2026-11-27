@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021-orange.svg)](https://www.rust-lang.org)
-[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey.svg)](#安装)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#安装)
 
 [English](README.md) | **简体中文**
 
@@ -38,7 +38,7 @@
 
 ## 安装
 
-需要 [Rust 工具链](https://rustup.rs)。运行时依赖 `git`；router 模式另需 `curl`。支持 macOS 和 Linux。
+需要 [Rust 工具链](https://rustup.rs)。运行时依赖 `git`；router 模式另需 `curl`（Windows 10 及以上自带 `curl.exe`）。支持 macOS、Linux 和 Windows。
 
 ```sh
 cargo install --git https://github.com/XtraVisionsAI/one-statusline

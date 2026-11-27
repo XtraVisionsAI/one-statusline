@@ -14,8 +14,29 @@ pub fn now_secs() -> i64 {
         .unwrap_or(0)
 }
 
+/// 用户主目录：Unix 用 `HOME`；Windows 通常没有 `HOME`，只有 `USERPROFILE`。
 pub fn home() -> PathBuf {
-    PathBuf::from(env::var("HOME").unwrap_or_else(|_| ".".into()))
+    ["HOME", "USERPROFILE"]
+        .iter()
+        .find_map(|k| env::var_os(k).filter(|v| !v.is_empty()))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+#[cfg(windows)]
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// 启动控制台子进程（git、curl）时不让 Windows 为它新开窗口。
+/// 没有控制台的父进程（如后台刷新进程）启动控制台程序时，系统会
+/// 分配一个新窗口，表现为周期性闪出黑框。其它平台什么也不做。
+pub fn hide_console(cmd: &mut std::process::Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    let _ = cmd;
 }
 
 /// 原子写：先写临时文件再 rename，避免并发渲染读到半截内容。
@@ -31,13 +52,17 @@ pub fn write_atomic(path: &Path, content: &str) {
 
 /// 本地时区的 (年, 月, 日)。
 pub fn local_ymd(t: i64) -> (i32, u32, u32) {
-    // SAFETY: localtime_r 只写入我们提供的 tm 结构体。
-    unsafe {
+    // SAFETY: localtime_r / localtime_s 只写入我们提供的 tm 结构体。
+    let tm = unsafe {
         let mut tm: libc::tm = std::mem::zeroed();
         let tt = t as libc::time_t;
+        #[cfg(unix)]
         libc::localtime_r(&tt, &mut tm);
-        (tm.tm_year + 1900, (tm.tm_mon + 1) as u32, tm.tm_mday as u32)
-    }
+        #[cfg(windows)]
+        libc::localtime_s(&mut tm, &tt);
+        tm
+    };
+    (tm.tm_year + 1900, (tm.tm_mon + 1) as u32, tm.tm_mday as u32)
 }
 
 /// 公历日期 → 自 1970-01-01 起的天数（Howard Hinnant 算法）。

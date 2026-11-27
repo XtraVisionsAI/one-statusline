@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021-orange.svg)](https://www.rust-lang.org)
-[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey.svg)](#installation)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#installation)
 
 **English** | [简体中文](README_CN.md)
 
@@ -38,7 +38,7 @@
 
 ## Installation
 
-Requires the [Rust toolchain](https://rustup.rs). `git` is needed at runtime, and `curl` for router mode. macOS and Linux are supported.
+Requires the [Rust toolchain](https://rustup.rs). `git` is needed at runtime, and `curl` for router mode (Windows 10 and later ship `curl.exe`). Runs on macOS, Linux, and Windows.
 
 ```sh
 cargo install --git https://github.com/XtraVisionsAI/one-statusline
