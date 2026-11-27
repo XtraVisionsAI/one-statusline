@@ -1,15 +1,17 @@
 name: Release
 
-# Pushing a v* tag builds every platform and publishes a GitHub Release with
-# one .tar.gz per platform plus SHA256SUMS, which install.sh downloads.
+# Pushing a v* tag (created by `cz bump`) builds every platform and publishes a
+# GitHub Release with one .tar.gz per platform plus SHA256SUMS, which
+# install.sh downloads. The release notes are the tag's section of CHANGELOG.md.
 #
-# Pushes to branches that change the release setup only build (nothing is
-# published), so the build can be checked before tagging. Path filters are not
-# evaluated for tag pushes, so every v* tag still triggers a release.
+# Pushes to branches other than main that change the release setup only build
+# (nothing is published), so the build can be checked before tagging. main is
+# skipped because every `cz bump` changes Cargo.toml and would build twice.
+# Path filters are not evaluated for tag pushes, so every v* tag still releases.
 on:
   push:
     tags: ["v*"]
-    branches: ["**"]
+    branches: ["**", "!main"]
     paths:
       - ".github/workflows/release.yml"
       - "Cargo.toml"
@@ -83,6 +85,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -94,17 +98,33 @@ jobs:
           sha256sum ./*.tar.gz | sed 's| \./| |' > SHA256SUMS
           cat SHA256SUMS
 
+      - name: Release notes
+        run: |
+          # The "## <tag> (<date>)" section that `cz bump` wrote to CHANGELOG.md.
+          : > notes.md
+          if [ -f CHANGELOG.md ]; then
+            awk -v tag="$GITHUB_REF_NAME" \
+              '$0 ~ "^## " tag "( |$)" { found = 1; next } found && /^## / { exit } found { print }' \
+              CHANGELOG.md > notes.md
+          fi
+          cat notes.md
+
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Tags with a hyphen (v0.2.0-rc.1) become pre-releases, which
-          # install.sh's "latest" never picks up.
           flags=()
+          # Tags with a hyphen (v0.2.0-rc0) become pre-releases, which
+          # install.sh's "latest" never picks up.
           case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
+          # Fall back to GitHub's generated notes if CHANGELOG.md has no section.
+          if grep -q '[^[:space:]]' notes.md; then
+            flags+=(--notes-file notes.md)
+          else
+            flags+=(--generate-notes)
+          fi
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "$GITHUB_REF_NAME" \
-            --generate-notes \
             --verify-tag \
             "${flags[@]}"

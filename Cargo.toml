@@ -1,6 +1,6 @@
 [package]
 name = "one-statusline"
-version = "0.1.0"
+version = "0.0.0"
 edition = "2021"
 description = "Claude Code status line: directory, git branch/worktree, model, context usage, cost, and credential expiry for AWS Bedrock and one-router"
 authors = ["XtraVisions"]

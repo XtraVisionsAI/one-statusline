@@ -217,15 +217,17 @@ echo '{"cwd":"'$PWD'","model":{"display_name":"Fable 5.2"},"cost":{"total_cost_u
 
 ### Releasing
 
-1. Set the new `version` in `Cargo.toml`, run `cargo build` to update `Cargo.lock`, and commit.
-2. Tag and push:
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, ...). Versions, `CHANGELOG.md` and tags are managed with [Commitizen](https://commitizen-tools.github.io/commitizen/) (see `.cz.toml`):
 
-   ```sh
-   git tag v0.2.0
-   git push origin v0.2.0
-   ```
+```sh
+cz bump --dry-run        # preview the next version and changelog
+cz bump                  # update Cargo.toml, Cargo.lock and CHANGELOG.md, commit, tag vX.Y.Z
+git push --follow-tags   # push the bump commit and the tag
+```
 
-The [Release workflow](.github/workflows/release.yml) checks that the tag matches `Cargo.toml`, builds macOS (arm64, x86_64) and Linux (x86_64, arm64; statically linked against musl), and publishes a GitHub Release with one `.tar.gz` per platform plus `SHA256SUMS`. Tags with a hyphen, such as `v0.2.0-rc.1`, are published as pre-releases, which the installer's default "latest" ignores.
+`cz bump` derives the increment from the commit types since the last tag: `feat` bumps the minor version and `fix` the patch version; while the version is `0.x`, breaking changes bump the minor version too.
+
+Pushing the tag starts the [Release workflow](.github/workflows/release.yml). It checks that the tag matches `Cargo.toml`, builds macOS (arm64, x86_64) and Linux (x86_64, arm64; statically linked against musl), and publishes a GitHub Release with the tag's `CHANGELOG.md` section as release notes and one `.tar.gz` per platform plus `SHA256SUMS`. For a pre-release, run `cz bump --prerelease rc`: tags with a hyphen are published as pre-releases, which the installer's default "latest" ignores.
 
 ## License
 

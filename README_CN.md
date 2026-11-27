@@ -214,15 +214,17 @@ echo '{"cwd":"'$PWD'","model":{"display_name":"Fable 5.2"},"cost":{"total_cost_u
 
 ### 发版
 
-1. 修改 `Cargo.toml` 中的 `version`，运行一次 `cargo build` 更新 `Cargo.lock`，然后提交。
-2. 打 tag 并推送：
+提交信息遵循 [Conventional Commits](https://www.conventionalcommits.org)（`feat:`、`fix:`、`docs:` 等）。版本号、`CHANGELOG.md` 和 tag 由 [Commitizen](https://commitizen-tools.github.io/commitizen/) 管理（配置见 `.cz.toml`）：
 
-   ```sh
-   git tag v0.2.0
-   git push origin v0.2.0
-   ```
+```sh
+cz bump --dry-run        # 预览下一个版本号和 changelog
+cz bump                  # 更新 Cargo.toml、Cargo.lock 和 CHANGELOG.md，提交并打 tag vX.Y.Z
+git push --follow-tags   # 推送 bump 提交和 tag
+```
 
-[Release workflow](.github/workflows/release.yml) 会检查 tag 与 `Cargo.toml` 的版本一致，编译 macOS（arm64、x86_64）和 Linux（x86_64、arm64，musl 静态链接），然后发布 GitHub Release，包含每个平台的 `.tar.gz` 和 `SHA256SUMS`。带连字符的 tag（如 `v0.2.0-rc.1`）会作为预发布版本发布，安装脚本默认的 latest 不会选中它。
+`cz bump` 根据上一个 tag 之后的提交类型决定版本增量：`feat` 升次版本号，`fix` 升修订号；版本还在 `0.x` 时，不兼容改动也只升次版本号。
+
+推送 tag 后会触发 [Release workflow](.github/workflows/release.yml)：检查 tag 与 `Cargo.toml` 的版本一致，编译 macOS（arm64、x86_64）和 Linux（x86_64、arm64，musl 静态链接），然后发布 GitHub Release，以该 tag 在 `CHANGELOG.md` 中的那一节作为发布说明，并附上每个平台的 `.tar.gz` 和 `SHA256SUMS`。要发预发布版本，运行 `cz bump --prerelease rc`：带连字符的 tag 会作为预发布版本发布，安装脚本默认的 latest 不会选中它。
 
 ## License
 
