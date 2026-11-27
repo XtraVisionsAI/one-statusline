@@ -1,0 +1,38 @@
+# one-statusline 配置示例。
+# 复制到 ~/.claude/one-statusline/config.toml（或用 --config / ONE_STATUSLINE_CONFIG 指定）。
+# 所有项都可省略；优先级：命令行参数 > 环境变量 > 本文件 > 默认值。
+# 用 `one-statusline --print-config` 查看最终生效的配置。
+
+# 凭证/计费的数据来源：
+#   auto    按环境判断：CLAUDE_CODE_USE_BEDROCK=1 → bedrock；
+#           ANTHROPIC_BASE_URL 指向非官方地址 → router；否则 plain
+#   bedrock AWS 凭证有效期（读本地 AWS 配置）+ 本地账本计费
+#   router  one-router 的 key 有效期 + 服务端当期用量/预算（GET /v1/key）
+#   plain   不显示凭证段，本地账本计费
+mode = "auto"
+
+# 显示哪些段及其顺序。
+segments = ["dir", "git", "model", "context", "cost", "credential"]
+
+# 状态/缓存目录（本地账本、网关数据缓存）。
+# state_dir = "~/.cache/one-statusline"
+
+[cost]
+# 本地账本的汇总口径：today（本机今日合计）| month（本机本月合计）| off（只显示当前会话）。
+# router 模式下拿到服务端数据后，显示的是服务端的当期用量/预算。
+total = "today"
+
+[router]
+# 网关地址；省略则用 ANTHROPIC_BASE_URL。
+# url = "https://router.example.com"
+
+# 存放 API key 的环境变量名；省略则依次取 ANTHROPIC_AUTH_TOKEN、ANTHROPIC_API_KEY。
+# key 本身不要写进配置文件。
+# key_env = "ANTHROPIC_API_KEY"
+
+# 网关数据的缓存秒数（后台刷新，不阻塞渲染），最小 30。
+cache_ttl = 180
+
+[aws]
+# 覆盖 AWS_PROFILE。
+# profile = "global"
