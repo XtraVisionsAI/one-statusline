@@ -2,11 +2,13 @@
 
 # one-statusline
 
-**一行看清 Claude Code 的工作状态：在哪、用什么模型、上下文还剩多少、花了多少钱、凭证还能用多久。**
+**Everything about your Claude Code session in one line: where you are, which model, how much context is left, what it has cost, and how long your credentials will last.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021-orange.svg)](https://www.rust-lang.org)
-[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey.svg)](#安装)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey.svg)](#installation)
+
+**English** | [简体中文](README_CN.md)
 
 </div>
 
@@ -14,35 +16,37 @@
 ◐ one-router │ ※ main ● ↑1 │ ✽ Fable 5.2 │ ◐ 45% · 90.4k/200k │ 💰 $1.23 · 今日 $8.40 │ 🔑 aws:global 44m↻
 ```
 
-## 特性
+> **Note:** status labels are currently printed in Chinese (for example `今日` = today, `已过期` = expired). Every label is explained in the tables below.
 
-- **六段信息，一行显示** — 目录、git 分支 / worktree、模型、上下文用量、计费、凭证有效期，可任意裁剪和排序。
-- **凭证到期提醒** — AWS Bedrock（SSO、临时密钥、长期密钥）和 [one-router](https://github.com/XtraVisionsAI/one-router) API Key 的剩余有效期，快到期时变色。
-- **不只是当前会话的花费** — 本机所有会话的今日 / 本月合计；接入 one-router 时显示服务端的当期用量与预算。
-- **快，且不阻塞** — 单个 Rust 二进制，单次渲染约 30ms；渲染路径不做任何网络请求，网关数据由后台进程刷新。
-- **零配置可用** — 自动识别 Bedrock / 网关 / 官方 API；也可以用配置文件、环境变量或命令行参数固定行为。
-- **配置写错也不会消失** — 无效项被忽略，行尾提示 `⚠ 原因`。
+## Features
 
-## 各段含义
+- **Six segments, one line** — directory, git branch / worktree, model, context usage, cost, and credential expiry. Show any subset in any order.
+- **Credential expiry at a glance** — remaining lifetime of AWS Bedrock credentials (SSO, session keys, static keys) and [one-router](https://github.com/XtraVisionsAI/one-router) API keys, with colour warnings as expiry approaches.
+- **More than the current session's cost** — today's or this month's total across every session on the machine; with one-router, the server-side usage and budget for the current period.
+- **Fast and non-blocking** — a single Rust binary that renders in about 30 ms. Rendering never touches the network; gateway data is refreshed by a background process.
+- **Zero configuration** — detects Bedrock, a gateway, or the official API automatically. Pin the behaviour with a config file, environment variables, or command-line flags when you need to.
+- **A bad config never blanks the line** — invalid settings are ignored and a `⚠ reason` is appended.
 
-| 段 | 内容 |
+## Segments
+
+| Segment | Content |
 | --- | --- |
-| `◐` 目录 | 工作目录名；在 linked worktree 中显示主仓库名 |
-| `※` git | 分支；`●` 有未提交改动；`↑n ↓n` 领先 / 落后上游。worktree 中显示 `⎇ <worktree>`。非 git 目录不显示 |
-| `✽` 模型 | 当前模型名 |
-| `◐` 上下文 | `比例 · 已用/窗口`；≥80% 变黄，≥90% 变红 |
-| `💰` 计费 | `当前会话 · 汇总`，见[计费](#计费) |
-| `🔑` 凭证 | 当前凭证及剩余有效期，见[凭证有效期](#凭证有效期) |
+| `◐` directory | Working directory name. Inside a linked worktree, the main repository name |
+| `※` git | Branch; `●` uncommitted changes; `↑n ↓n` ahead of / behind upstream. Inside a worktree: `⎇ <worktree>`. Hidden outside a git repository |
+| `✽` model | Current model name |
+| `◐` context | `percentage · used/window`. Yellow at ≥80%, red at ≥90% |
+| `💰` cost | `current session · total`. See [Cost](#cost) |
+| `🔑` credential | Active credential and its remaining lifetime. See [Credential expiry](#credential-expiry) |
 
-## 安装
+## Installation
 
-需要 [Rust 工具链](https://rustup.rs)。运行时依赖 `git`；router 模式另需 `curl`。支持 macOS 和 Linux。
+Requires the [Rust toolchain](https://rustup.rs). `git` is needed at runtime, and `curl` for router mode. macOS and Linux are supported.
 
 ```sh
 cargo install --git https://github.com/XtraVisionsAI/one-statusline
 ```
 
-或者从源码构建：
+Or build from source:
 
 ```sh
 git clone https://github.com/XtraVisionsAI/one-statusline.git
@@ -52,9 +56,9 @@ mkdir -p ~/.claude/one-statusline
 cp target/release/one-statusline ~/.claude/one-statusline/
 ```
 
-## 快速开始
+## Quick start
 
-在 `~/.claude/settings.json` 中把状态栏指向它（`cargo install` 安装的路径是 `~/.cargo/bin/one-statusline`）：
+Point the status line at the binary in `~/.claude/settings.json` (`cargo install` puts it at `~/.cargo/bin/one-statusline`):
 
 ```json
 {
@@ -66,24 +70,24 @@ cp target/release/one-statusline ~/.claude/one-statusline/
 }
 ```
 
-重新打开 Claude Code 即可。不需要任何配置，它会按环境自动选择模式。
+Restart Claude Code. No configuration is required — the mode is chosen from your environment.
 
-## 模式
+## Modes
 
-模式决定「凭证」和「计费汇总」的数据来源。
+The mode decides where the credential and cost-total data come from.
 
-| 模式 | 凭证段 | 计费汇总 |
+| Mode | Credential segment | Cost total |
 | --- | --- | --- |
-| `auto`（默认） | 自动判断：`CLAUDE_CODE_USE_BEDROCK=1` → `bedrock`；`ANTHROPIC_BASE_URL` 指向非官方地址 → `router`；否则 `plain` | 同判定结果 |
-| `bedrock` | AWS 凭证有效期 | 本地账本 |
-| `router` | one-router API Key 有效期 | 服务端当期用量 / 预算 |
-| `plain` | 不显示 | 本地账本 |
+| `auto` (default) | Detected: `CLAUDE_CODE_USE_BEDROCK=1` → `bedrock`; `ANTHROPIC_BASE_URL` pointing at a non-Anthropic host → `router`; otherwise `plain` | Same as the detected mode |
+| `bedrock` | AWS credential expiry | Local ledger |
+| `router` | one-router API key expiry | Server-side usage / budget for the current period |
+| `plain` | Hidden | Local ledger |
 
-## 配置
+## Configuration
 
-优先级：**命令行参数 > 环境变量 > 配置文件 > 默认值**。
+Precedence: **command-line flags > environment variables > config file > defaults**.
 
-配置文件默认位于 `~/.claude/one-statusline/config.toml`，完整示例见 [config.example.toml](config.example.toml)：
+The config file lives at `~/.claude/one-statusline/config.toml` by default. See [config.example.toml](config.example.toml) for every option:
 
 ```toml
 mode = "router"
@@ -93,85 +97,90 @@ segments = ["dir", "git", "model", "context", "cost", "credential"]
 total = "today"        # today | month | off
 
 [router]
-cache_ttl = 180        # 网关数据缓存秒数
+cache_ttl = 180        # seconds to cache gateway data
 ```
 
-命令行参数适合按项目切换，例如在某个项目的 `.claude/settings.json` 里：
+Command-line flags are handy for per-project overrides, for example in a project's `.claude/settings.json`:
 
 ```json
 "statusLine": { "type": "command", "command": "~/.claude/one-statusline/one-statusline --mode router --segments dir,git,cost,credential" }
 ```
 
-| 命令行 | 配置文件 | 环境变量 | 说明 |
+| Flag | Config file | Environment variable | Description |
 | --- | --- | --- | --- |
 | `--mode` | `mode` | `ONE_STATUSLINE_MODE` | `auto` \| `bedrock` \| `router` \| `plain` |
-| `--segments a,b` | `segments` | `ONE_STATUSLINE_SEGMENTS` | 显示哪些段及顺序：`dir,git,model,context,cost,credential` |
-| `--total` | `cost.total` | `ONE_STATUSLINE_TOTAL` | 本地账本汇总口径：`today` \| `month` \| `off` |
-| `--router-url` | `router.url` | | 网关地址，默认 `ANTHROPIC_BASE_URL` |
-| `--router-key-env` | `router.key_env` | | 存放 key 的环境变量名，默认 `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`。key 本身不进配置文件 |
-| `--router-cache-ttl` | `router.cache_ttl` | | 网关数据缓存秒数，默认 180 |
-| `--aws-profile` | `aws.profile` | | 覆盖 `AWS_PROFILE` |
-| `--state-dir` | `state_dir` | `ONE_STATUSLINE_DIR` | 状态 / 缓存目录，默认 `~/.cache/one-statusline` |
-| `--config` | | `ONE_STATUSLINE_CONFIG` | 配置文件路径 |
+| `--segments a,b` | `segments` | `ONE_STATUSLINE_SEGMENTS` | Segments to show, in order: `dir,git,model,context,cost,credential` |
+| `--total` | `cost.total` | `ONE_STATUSLINE_TOTAL` | Local ledger total: `today` \| `month` \| `off` |
+| `--router-url` | `router.url` | | Gateway URL. Defaults to `ANTHROPIC_BASE_URL` |
+| `--router-key-env` | `router.key_env` | | Name of the environment variable holding the API key. Defaults to `ANTHROPIC_AUTH_TOKEN`, then `ANTHROPIC_API_KEY`. The key itself never goes in the config file |
+| `--router-cache-ttl` | `router.cache_ttl` | | Seconds to cache gateway data. Default 180 |
+| `--aws-profile` | `aws.profile` | | Overrides `AWS_PROFILE` |
+| `--state-dir` | `state_dir` | `ONE_STATUSLINE_DIR` | State / cache directory. Default `~/.cache/one-statusline` |
+| `--config` | | `ONE_STATUSLINE_CONFIG` | Config file path |
 
-排查问题：
+Troubleshooting:
 
 ```sh
-one-statusline --print-config   # 最终生效的配置、auto 判定结果和全部警告
+one-statusline --print-config   # effective config, what auto resolved to, and all warnings
 one-statusline --help
 ```
 
-## 计费
+## Cost
 
-第一个数字始终是**当前会话**的费用，第二个数字是汇总：
+The first number is always the **current session**. The second is a total:
 
-- **bedrock / plain 模式** — 本机所有会话的今日合计（`--total month` 改为本月，`--total off` 只显示当前会话）。数据来自本地账本，只统计安装之后、本机产生的费用；金额是 Claude Code 按标价的估算值，不是云厂商账单。
-- **router 模式** — 服务端返回的当期用量 / 预算，跨机器准确。
-  - key / user / team 三层预算中，显示最接近用尽的那一层；非 key 层会标出层名，如 `team 今日 $93.00/$100`。
-  - 周期名（本月 / 本周 / 今日）取该层的预算周期。
-  - 用量达预算 90% 变红，并显示额度何时恢复：`· 5h1m后重置`。
+- **bedrock / plain mode** — today's total across all sessions on this machine, labelled `今日` (`--total month` switches to this month, `本月`; `--total off` shows the session only). It comes from a local ledger, so it only covers spend on this machine since installation. Amounts are Claude Code's list-price estimates, not your cloud bill.
+- **router mode** — the usage / budget for the current period as reported by the server, accurate across machines.
+  - Of the key, user, and team budget layers, the one closest to its limit is shown. Layers other than the key are named, e.g. `team 今日 $93.00/$100`.
+  - The period label follows that layer's budget period: `本月` (this month), `本周` (this week), or `今日` (today).
+  - At 90% of the budget the segment turns red and shows when the budget resets: `· 5h1m后重置` (resets in 5h1m).
 
-## 凭证有效期
+## Credential expiry
 
-### bedrock 模式
+### bedrock mode
 
-只读本地 AWS 配置，不调用 AWS API。
+Reads local AWS configuration only; no AWS API calls are made.
 
-| 显示 | 含义 |
+| Display | Meaning |
 | --- | --- |
-| `aws:<profile> 44m↻` | SSO access token 的剩余时间；`↻` 表示到期会自动续期 |
-| `aws:<profile> 待续期↻` / `已过期` | 续期未发生或已无法续期，需要 `aws sso login` |
-| `aws:<profile> 2h10m` | 临时密钥的剩余时间（<30 分钟黄，<10 分钟红） |
-| `aws:<profile> 长期` | 长期密钥 |
-| `aws:<profile> ?` | 有凭证，但本地无法得知到期时间（如 `credential_process`） |
+| `aws:<profile> 44m↻` | Time left on the SSO access token. `↻` means it renews automatically |
+| `aws:<profile> 待续期↻` | Token has expired and is waiting to be renewed |
+| `aws:<profile> 已过期` | Expired and cannot renew — run `aws sso login` |
+| `aws:<profile> 2h10m` | Time left on temporary credentials (yellow under 30 min, red under 10 min) |
+| `aws:<profile> 长期` | Long-lived static key |
+| `aws:<profile> ?` | Credentials exist, but their expiry is not available locally (e.g. `credential_process`) |
+| `aws:<profile> 未登录` | No SSO token found for the profile |
 
-> SSO 何时必须重新登录取决于 IAM Identity Center 的会话时长，本地无从得知，所以显示的是 access token 的剩余时间。
+> When an SSO session must be re-authenticated depends on the session duration set in IAM Identity Center, which is not available locally. The time shown is therefore that of the access token.
 
-### router 模式
+### router mode
 
-后台每 180 秒请求一次 one-router 的 `GET /v1/key`。该接口不计限流、不产生用量记录。
+Polls one-router's `GET /v1/key` in the background every 180 seconds. That endpoint is not rate limited and records no usage.
 
-| 显示 | 含义 |
+| Display | Meaning |
 | --- | --- |
-| `<host> 3d4h` | key 的剩余有效期（<30 分钟黄，<10 分钟红），按网关时间计算，不受本机时钟偏差影响 |
-| `<host> 长期` | key 不会过期 |
-| `<host> 已轮换·请更换 key 2d1h` | 已签发新 key，这把只在宽限期内可用（不足一天变红） |
-| `<host> 已过期` / `已停用` / `IP 不允许` / `key 无效` | key 不可用及原因 |
-| `<host> 预算用尽(user)` | 括号里是用尽的那一层 |
-| `<host> 不可达` / `…` | 网关连不上 / 首次拉取中 |
-| `router 未配置` | 指定了 router 模式，但没有网关地址或 key |
+| `<host> 3d4h` | Time left before the key expires (yellow under 30 min, red under 10 min). Computed from gateway time, so local clock skew does not matter |
+| `<host> 长期` | The key never expires |
+| `<host> 已轮换·请更换 key 2d1h` | The key has been rotated — switch to the new one. This key only works for the remaining grace period (red under one day) |
+| `<host> 已过期` | Key expired |
+| `<host> 已停用` | Key, its owner, or its team is deactivated |
+| `<host> 预算用尽(user)` | Budget exhausted; the layer in parentheses is the one that ran out |
+| `<host> IP 不允许` | Client address is not on the key's allowlist |
+| `<host> key 无效` | Invalid key |
+| `<host> 不可达` / `…` | Gateway unreachable / first fetch in progress |
+| `router 未配置` | Router mode was requested but no gateway URL or key is available |
 
-不提供 `/v1/key` 的旧版 one-router 会自动退回 `GET /v1/usage`：只显示 `有效` 和 key 层用量，没有倒计时。
+Older one-router versions without `/v1/key` fall back to `GET /v1/usage` automatically: the segment shows `有效` (valid) and key-level usage only, with no countdown.
 
-## 工作原理
+## How it works
 
-Claude Code 每次刷新状态栏时，把会话状态以 JSON 传给 stdin，one-statusline 输出一行文本：
+Each time Claude Code refreshes the status line it pipes the session state as JSON to stdin, and one-statusline prints a single line:
 
-- **git** — 两次 `git` 调用（`rev-parse` + `status --porcelain=v2`），带 `--no-optional-locks`，不干扰正在进行的 git 操作。
-- **本地账本** — 把各会话的累计费用按自然日拆成增量，写入 `~/.cache/one-statusline/ledger/`；每个会话各写各的文件，多会话并发无需加锁。超过 62 天的数据自动清理。
-- **网关数据** — 渲染时只读缓存；缓存过期则派生一个脱离的后台进程用 `curl` 拉取，下次渲染生效。API Key 经 stdin 传给 `curl`，不出现在进程参数里，也不写入缓存。
+- **git** — two `git` calls (`rev-parse` and `status --porcelain=v2`) with `--no-optional-locks`, so it never interferes with a git operation in progress.
+- **Local ledger** — each session's cumulative cost is split into per-day deltas under `~/.cache/one-statusline/ledger/`. Every session writes its own files, so concurrent sessions need no locking. Data older than 62 days is pruned.
+- **Gateway data** — rendering only reads a cache. When the cache is stale, a detached background process fetches fresh data with `curl` for the next render. The API key is passed to `curl` over stdin, so it never appears in process arguments and is never written to the cache.
 
-## 开发
+## Development
 
 ```sh
 cargo test
@@ -180,7 +189,7 @@ echo '{"cwd":"'$PWD'","model":{"display_name":"Fable 5.2"},"cost":{"total_cost_u
   | cargo run -q -- --state-dir /tmp/one-statusline-dev
 ```
 
-`--state-dir` 用于隔离测试数据，避免写入真实账本。
+`--state-dir` isolates test data so the real ledger is left untouched.
 
 ## License
 
