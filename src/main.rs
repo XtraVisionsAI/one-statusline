@@ -41,6 +41,8 @@ pub enum Expiry {
     At(i64, bool),
     /// 长期凭证，不会过期。
     Never,
+    /// 由 SDK 自动刷新的临时凭证（assume role、instance role、容器凭证等），无需人工续期。
+    AutoRefresh,
     /// 有凭证，但本地无法得知到期时间。
     Unknown,
     /// 凭证不可用（未登录 / 已停用 / 无效），附说明。
@@ -193,6 +195,7 @@ fn credential_segment(cred: &Credential, now: i64) -> String {
             }
         }
         Expiry::Never => ("no expiry".to_string(), C_OK),
+        Expiry::AutoRefresh => ("auto↻".to_string(), C_OK),
         Expiry::Unknown => ("?".to_string(), C_OK),
         Expiry::Invalid(why) => (why.clone(), C_BAD),
         Expiry::Pending => ("…".to_string(), C_OK),

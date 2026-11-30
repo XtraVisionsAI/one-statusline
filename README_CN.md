@@ -19,7 +19,7 @@
 ## 特性
 
 - **六段信息，一行显示** — 目录、git 分支 / worktree、模型、上下文用量、计费、凭证有效期，可任意裁剪和排序。
-- **凭证到期提醒** — AWS Bedrock（SSO、临时密钥、长期密钥）和 [one-router](https://github.com/XtraVisionsAI/one-router) API Key 的剩余有效期，快到期时变色。
+- **凭证到期提醒** — AWS Bedrock（SSO、assume role、实例 / 容器角色、临时密钥、长期密钥）和 [one-router](https://github.com/XtraVisionsAI/one-router) API Key 的剩余有效期，快到期时变色。
 - **不只是当前会话的花费** — 本机所有会话的今日 / 本月合计；接入 one-router 时显示服务端的当期用量与预算。
 - **快，且不阻塞** — 单个 Rust 二进制，单次渲染约 30ms；渲染路径不做任何网络请求，网关数据由后台进程刷新。
 - **零配置可用** — 自动识别 Bedrock / 网关 / 官方 API；也可以用配置文件、环境变量或命令行参数固定行为。
@@ -174,8 +174,16 @@ one-statusline --help
 | `aws:<profile> no expiry` | 长期密钥 |
 | `aws:<profile> ?` | 有凭证，但本地无法得知到期时间（如 `credential_process`） |
 | `aws:<profile> not logged in` | 没有找到该 profile 的 SSO token |
+| `aws:<profile> auto↻` | assume role（`role_arn` 配长期密钥的 `source_profile`、`credential_source` 或 `web_identity_token_file`），SDK 会自动重新 assume。源为临时凭证或 SSO 时显示源凭证的剩余时间 |
+| `aws:<profile>(mfa) ?` | 需要 MFA 的 assume role，无法在后台自动续期，本地也无法得知 session 时长 |
+| `aws:web-identity auto↻` | `AWS_ROLE_ARN` + `AWS_WEB_IDENTITY_TOKEN_FILE`（EKS IRSA、CI OIDC）；文件不存在时显示 `token file missing` |
+| `aws:container auto↻` | ECS / EKS Pod Identity 容器凭证（`AWS_CONTAINER_CREDENTIALS_*_URI`） |
+| `aws:ec2-role auto↻` | EC2 instance role，通过本地 DMI 信息识别（Linux），不访问 IMDS |
+| `aws:<profile> no credentials` / `no such profile` | profile 没有凭证来源或不存在，且以上情况都不适用 |
 
 > SSO 何时必须重新登录取决于 IAM Identity Center 的会话时长，本地无从得知，所以显示的是 access token 的剩余时间。
+
+> 与 AWS SDK 一致：profile 中找不到凭证（如 `default` 只配了 `region`）时，依次尝试 web identity、容器凭证和 EC2 instance role。
 
 ### router 模式
 

@@ -19,7 +19,7 @@
 ## Features
 
 - **Six segments, one line** — directory, git branch / worktree, model, context usage, cost, and credential expiry. Show any subset in any order.
-- **Credential expiry at a glance** — remaining lifetime of AWS Bedrock credentials (SSO, session keys, static keys) and [one-router](https://github.com/XtraVisionsAI/one-router) API keys, with colour warnings as expiry approaches.
+- **Credential expiry at a glance** — remaining lifetime of AWS Bedrock credentials (SSO, assumed roles, instance and container roles, session keys, static keys) and [one-router](https://github.com/XtraVisionsAI/one-router) API keys, with colour warnings as expiry approaches.
 - **More than the current session's cost** — today's or this month's total across every session on the machine; with one-router, the server-side usage and budget for the current period.
 - **Fast and non-blocking** — a single Rust binary that renders in about 30 ms. Rendering never touches the network; gateway data is refreshed by a background process.
 - **Zero configuration** — detects Bedrock, a gateway, or the official API automatically. Pin the behaviour with a config file, environment variables, or command-line flags when you need to.
@@ -174,8 +174,16 @@ Reads local AWS configuration only; no AWS API calls are made.
 | `aws:<profile> no expiry` | Long-lived static key |
 | `aws:<profile> ?` | Credentials exist, but their expiry is not available locally (e.g. `credential_process`) |
 | `aws:<profile> not logged in` | No SSO token found for the profile |
+| `aws:<profile> auto↻` | Assumed role (`role_arn` with `source_profile` on a long-lived key, `credential_source`, or `web_identity_token_file`); the SDK re-assumes it automatically. With a temporary or SSO source, the source's time left is shown instead |
+| `aws:<profile>(mfa) ?` | Assumed role that requires MFA; it cannot renew unattended and its session lifetime is not available locally |
+| `aws:web-identity auto↻` | `AWS_ROLE_ARN` + `AWS_WEB_IDENTITY_TOKEN_FILE` (EKS IRSA, CI OIDC). `token file missing` if the file does not exist |
+| `aws:container auto↻` | ECS / EKS Pod Identity container credentials (`AWS_CONTAINER_CREDENTIALS_*_URI`) |
+| `aws:ec2-role auto↻` | EC2 instance role, detected from local DMI data (Linux) without calling IMDS |
+| `aws:<profile> no credentials` / `no such profile` | The profile has no credential source, or does not exist, and none of the above apply |
 
 > When an SSO session must be re-authenticated depends on the session duration set in IAM Identity Center, which is not available locally. The time shown is therefore that of the access token.
+
+> As in the AWS SDK, when the profile provides no credentials (e.g. `default` only sets `region`), web identity, container credentials and the EC2 instance role are tried in that order.
 
 ### router mode
 
