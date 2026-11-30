@@ -1,3 +1,9 @@
+## v0.2.0 (2026-11-30)
+
+### Feat
+
+- show expiry for AWS assumed roles, instance and container roles
+
 ## v0.1.0 (2026-11-27)
 
 ### Feat
