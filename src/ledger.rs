@@ -36,7 +36,11 @@ pub fn update(dir: &Path, session_id: &str, cumulative: f64, today: &str, now: i
         return;
     }
     // 累计值回退说明计数被重置（如 resume），此时把当前值整体视为新增。
-    let delta = if cumulative >= last { cumulative - last } else { cumulative };
+    let delta = if cumulative >= last {
+        cumulative - last
+    } else {
+        cumulative
+    };
 
     let day_dir = dir.join("days").join(today);
     if !day_dir.exists() {
@@ -72,12 +76,16 @@ fn prune(dir: &Path, now: i64) {
             }
         }
     }
-    let Some(old) = SystemTime::now().checked_sub(Duration::from_secs((KEEP_DAYS * 86400) as u64)) else {
+    let Some(old) = SystemTime::now().checked_sub(Duration::from_secs((KEEP_DAYS * 86400) as u64))
+    else {
         return;
     };
     if let Ok(files) = fs::read_dir(dir.join("last")) {
         for e in files.flatten() {
-            if e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t < old) {
+            if e.metadata()
+                .and_then(|m| m.modified())
+                .is_ok_and(|t| t < old)
+            {
                 let _ = fs::remove_file(e.path());
             }
         }
@@ -89,7 +97,8 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> std::path::PathBuf {
-        let p = std::env::temp_dir().join(format!("one-statusline-test-{name}-{}", std::process::id()));
+        let p =
+            std::env::temp_dir().join(format!("one-statusline-test-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&p);
         p
     }

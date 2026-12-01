@@ -14,8 +14,13 @@ use std::path::{Path, PathBuf};
 
 use crate::util::{home, now_secs};
 
-const EXE_NAME: &str = if cfg!(windows) { "one-statusline.exe" } else { "one-statusline" };
-const INSTALLER_URL: &str = "https://raw.githubusercontent.com/XtraVisionsAI/one-statusline/main/install.sh";
+const EXE_NAME: &str = if cfg!(windows) {
+    "one-statusline.exe"
+} else {
+    "one-statusline"
+};
+const INSTALLER_URL: &str =
+    "https://raw.githubusercontent.com/XtraVisionsAI/one-statusline/main/install.sh";
 
 /// Claude Code 的配置目录：`CLAUDE_CONFIG_DIR`，默认 `~/.claude`。
 fn claude_dir() -> PathBuf {
@@ -45,11 +50,14 @@ fn split_command(cmd: &str) -> (&str, &str) {
 
 /// statusLine 是否指向某个 one-statusline 程序（不管装在哪）。
 fn is_ours(status_line: &Value) -> bool {
-    status_line.get("command").and_then(Value::as_str).is_some_and(|cmd| {
-        let (prog, _) = split_command(cmd);
-        let name = prog.rsplit(['/', '\\']).next().unwrap_or(prog);
-        name == "one-statusline" || name == "one-statusline.exe"
-    })
+    status_line
+        .get("command")
+        .and_then(Value::as_str)
+        .is_some_and(|cmd| {
+            let (prog, _) = split_command(cmd);
+            let name = prog.rsplit(['/', '\\']).next().unwrap_or(prog);
+            name == "one-statusline" || name == "one-statusline.exe"
+        })
 }
 
 /// 写进 settings.json 的程序路径：Windows 上统一用正斜杠，含空格时加引号。
@@ -86,7 +94,11 @@ fn apply(settings: &mut Map<String, Value>, command: &str, force: bool) -> Resul
         Some(sl) if is_ours(sl) => {
             // 保留用户加的参数，例如 `--mode router`。
             let (_, args) = split_command(sl["command"].as_str().unwrap_or(""));
-            let cmd = if args.is_empty() { command.to_string() } else { format!("{command} {args}") };
+            let cmd = if args.is_empty() {
+                command.to_string()
+            } else {
+                format!("{command} {args}")
+            };
             (cmd, Change::Updated)
         }
         Some(sl) => {
@@ -143,7 +155,10 @@ fn read_settings(path: &Path) -> Result<Map<String, Value>, String> {
 
 /// `<file>.bak-<epoch>`；同一秒内多次备份时追加序号，不覆盖已有备份。
 fn backup_path(path: &Path) -> PathBuf {
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let base = format!("{name}.bak-{}", now_secs());
     let mut candidate = path.with_file_name(&base);
     let mut n = 1;
@@ -236,7 +251,13 @@ fn install_into(dir: &Path, exe: &Path, force: bool) -> Result<Report, String> {
         Change::Unchanged => None,
         _ => write_settings(&settings_file, &settings)?,
     };
-    Ok(Report { binary, copied, settings: settings_file, change, backup })
+    Ok(Report {
+        binary,
+        copied,
+        settings: settings_file,
+        change,
+        backup,
+    })
 }
 
 /// `install` 子命令，返回进程退出码。
@@ -258,9 +279,15 @@ pub fn install(force: bool) -> i32 {
             match &r.change {
                 Change::Added => println!("Set statusLine in {}", r.settings.display()),
                 Change::Updated => println!("Updated statusLine in {}", r.settings.display()),
-                Change::Unchanged => println!("statusLine in {} already points to it", r.settings.display()),
+                Change::Unchanged => println!(
+                    "statusLine in {} already points to it",
+                    r.settings.display()
+                ),
                 Change::Replaced(prev) => {
-                    println!("Replaced statusLine in {} (was: {prev})", r.settings.display())
+                    println!(
+                        "Replaced statusLine in {} (was: {prev})",
+                        r.settings.display()
+                    )
                 }
             }
             if let Some(backup) = &r.backup {
@@ -284,10 +311,15 @@ fn uninstall_from(dir: &Path, state_dir: &Path) -> Result<Vec<String>, String> {
     match settings.get("statusLine") {
         Some(sl) if is_ours(sl) => {
             // 重建 map 而不是 remove：保证其它键的顺序不变。
-            let kept: Map<String, Value> =
-                settings.into_iter().filter(|(k, _)| k != "statusLine").collect();
+            let kept: Map<String, Value> = settings
+                .into_iter()
+                .filter(|(k, _)| k != "statusLine")
+                .collect();
             let backup = write_settings(&settings_file, &kept)?;
-            lines.push(format!("Removed statusLine from {}", settings_file.display()));
+            lines.push(format!(
+                "Removed statusLine from {}",
+                settings_file.display()
+            ));
             if let Some(backup) = backup {
                 lines.push(format!("Backup: {}", backup.display()));
             }
@@ -308,11 +340,17 @@ fn uninstall_from(dir: &Path, state_dir: &Path) -> Result<Vec<String>, String> {
             }
         }
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-        Err(e) => lines.push(format!("Could not remove {}: {e}; delete it manually", binary.display())),
+        Err(e) => lines.push(format!(
+            "Could not remove {}: {e}; delete it manually",
+            binary.display()
+        )),
     }
 
     if state_dir.exists() {
-        lines.push(format!("Kept local data in {} (cost ledger, caches)", state_dir.display()));
+        lines.push(format!(
+            "Kept local data in {} (cost ledger, caches)",
+            state_dir.display()
+        ));
     }
     Ok(lines)
 }
@@ -340,7 +378,10 @@ mod tests {
     fn tmp_dir(name: &str) -> PathBuf {
         static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let p = env::temp_dir().join(format!("one-statusline-install-{name}-{}-{n}", std::process::id()));
+        let p = env::temp_dir().join(format!(
+            "one-statusline-install-{name}-{}-{n}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).unwrap();
         p
@@ -364,14 +405,24 @@ mod tests {
         fs::read_dir(dir)
             .unwrap()
             .flatten()
-            .filter(|e| e.file_name().to_string_lossy().starts_with("settings.json.bak-"))
+            .filter(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("settings.json.bak-")
+            })
             .count()
     }
 
     #[test]
     fn splits_commands() {
-        assert_eq!(split_command("/a/one-statusline"), ("/a/one-statusline", ""));
-        assert_eq!(split_command(" ~/x/one-statusline  --mode router "), ("~/x/one-statusline", "--mode router"));
+        assert_eq!(
+            split_command("/a/one-statusline"),
+            ("/a/one-statusline", "")
+        );
+        assert_eq!(
+            split_command(" ~/x/one-statusline  --mode router "),
+            ("~/x/one-statusline", "--mode router")
+        );
         assert_eq!(
             split_command("\"/Users/a b/one-statusline\" --mode router"),
             ("/Users/a b/one-statusline", "--mode router")
@@ -382,7 +433,9 @@ mod tests {
     fn recognises_our_status_line() {
         let ours = |cmd: &str| is_ours(&json!({ "type": "command", "command": cmd }));
         assert!(ours("~/.claude/one-statusline/one-statusline"));
-        assert!(ours("\"/Users/a b/.cargo/bin/one-statusline\" --mode router"));
+        assert!(ours(
+            "\"/Users/a b/.cargo/bin/one-statusline\" --mode router"
+        ));
         assert!(ours("C:/Users/a/.claude/one-statusline/one-statusline.exe"));
         assert!(!ours("~/.claude/ccline/ccline"));
         assert!(!ours("bash -c one-statusline"));
@@ -395,22 +448,35 @@ mod tests {
 
         let mut s = Map::new();
         assert_eq!(apply(&mut s, cmd, false), Ok(Change::Added));
-        assert_eq!(s["statusLine"], json!({ "type": "command", "command": cmd, "padding": 0 }));
+        assert_eq!(
+            s["statusLine"],
+            json!({ "type": "command", "command": cmd, "padding": 0 })
+        );
 
         // 已指向 one-statusline：换成新路径，保留参数和其它字段。
         let mut s = obj(json!({ "statusLine": {
             "type": "command", "command": "~/.cargo/bin/one-statusline --mode router", "padding": 2 } }));
         assert_eq!(apply(&mut s, cmd, false), Ok(Change::Updated));
-        assert_eq!(s["statusLine"]["command"], json!(format!("{cmd} --mode router")));
+        assert_eq!(
+            s["statusLine"]["command"],
+            json!(format!("{cmd} --mode router"))
+        );
         assert_eq!(s["statusLine"]["padding"], json!(2));
         assert_eq!(apply(&mut s, cmd, false), Ok(Change::Unchanged));
 
         // 别的状态栏：默认拒绝且不改动，--force 才替换。
-        let ccline = json!({ "statusLine": { "type": "command", "command": "~/.claude/ccline/ccline" } });
+        let ccline =
+            json!({ "statusLine": { "type": "command", "command": "~/.claude/ccline/ccline" } });
         let mut s = obj(ccline.clone());
-        assert_eq!(apply(&mut s, cmd, false), Err("~/.claude/ccline/ccline".to_string()));
+        assert_eq!(
+            apply(&mut s, cmd, false),
+            Err("~/.claude/ccline/ccline".to_string())
+        );
         assert_eq!(Value::Object(s.clone()), ccline);
-        assert_eq!(apply(&mut s, cmd, true), Ok(Change::Replaced("~/.claude/ccline/ccline".into())));
+        assert_eq!(
+            apply(&mut s, cmd, true),
+            Ok(Change::Replaced("~/.claude/ccline/ccline".into()))
+        );
         assert_eq!(s["statusLine"]["command"], json!(cmd));
     }
 
@@ -429,15 +495,24 @@ mod tests {
 
         // 没有 --force：拒绝，settings 和程序都不动。
         let err = install_into(&dir, &exe, false).err().unwrap();
-        assert!(err.contains("~/.claude/ccline/ccline") && err.contains("--force"), "{err}");
-        assert_eq!(fs::read_to_string(dir.join("settings.json")).unwrap(), original);
+        assert!(
+            err.contains("~/.claude/ccline/ccline") && err.contains("--force"),
+            "{err}"
+        );
+        assert_eq!(
+            fs::read_to_string(dir.join("settings.json")).unwrap(),
+            original
+        );
         assert!(!binary_path(&dir).exists());
 
         let r = install_into(&dir, &exe, true).unwrap();
         assert!(r.copied);
         assert_eq!(fs::read(binary_path(&dir)).unwrap(), b"binary v2");
         let text = fs::read_to_string(dir.join("settings.json")).unwrap();
-        let keys: Vec<String> = obj(serde_json::from_str(&text).unwrap()).keys().cloned().collect();
+        let keys: Vec<String> = obj(serde_json::from_str(&text).unwrap())
+            .keys()
+            .cloned()
+            .collect();
         assert_eq!(keys, ["$schema", "env", "statusLine", "language"]);
         assert!(text.contains("\"B\": \"2\",\n    \"A\": \"1\""), "{text}");
         assert!(text.contains("中文"));
@@ -458,7 +533,9 @@ mod tests {
         let r = install_into(&dir, &exe, false).unwrap();
         assert_eq!(r.change, Change::Added);
         assert!(r.backup.is_none());
-        let s = obj(serde_json::from_str(&fs::read_to_string(dir.join("settings.json")).unwrap()).unwrap());
+        let s = obj(
+            serde_json::from_str(&fs::read_to_string(dir.join("settings.json")).unwrap()).unwrap(),
+        );
         assert!(is_ours(&s["statusLine"]));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -468,8 +545,14 @@ mod tests {
         let dir = tmp_dir("broken");
         fs::write(dir.join("settings.json"), "{ not json").unwrap();
         let exe = fake_exe(&dir);
-        assert!(install_into(&dir, &exe, true).err().unwrap().contains("cannot parse"));
-        assert_eq!(fs::read_to_string(dir.join("settings.json")).unwrap(), "{ not json");
+        assert!(install_into(&dir, &exe, true)
+            .err()
+            .unwrap()
+            .contains("cannot parse"));
+        assert_eq!(
+            fs::read_to_string(dir.join("settings.json")).unwrap(),
+            "{ not json"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -481,20 +564,34 @@ mod tests {
         fs::write(&real, "{\"model\": \"x\"}").unwrap();
         std::os::unix::fs::symlink(&real, dir.join("settings.json")).unwrap();
         install_into(&dir, &fake_exe(&dir), false).unwrap();
-        assert!(fs::symlink_metadata(dir.join("settings.json")).unwrap().file_type().is_symlink());
-        assert!(fs::read_to_string(&real).unwrap().contains("one-statusline"));
+        assert!(fs::symlink_metadata(dir.join("settings.json"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert!(fs::read_to_string(&real)
+            .unwrap()
+            .contains("one-statusline"));
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn uninstall_removes_only_our_status_line() {
         let dir = tmp_dir("uninstall");
-        fs::write(dir.join("settings.json"), "{\"model\": \"x\", \"language\": \"en\"}").unwrap();
+        fs::write(
+            dir.join("settings.json"),
+            "{\"model\": \"x\", \"language\": \"en\"}",
+        )
+        .unwrap();
         install_into(&dir, &fake_exe(&dir), false).unwrap();
 
         let lines = uninstall_from(&dir, &dir.join("no-state")).unwrap();
-        assert!(lines.iter().any(|l| l.starts_with("Removed statusLine")), "{lines:?}");
-        let s = obj(serde_json::from_str(&fs::read_to_string(dir.join("settings.json")).unwrap()).unwrap());
+        assert!(
+            lines.iter().any(|l| l.starts_with("Removed statusLine")),
+            "{lines:?}"
+        );
+        let s = obj(
+            serde_json::from_str(&fs::read_to_string(dir.join("settings.json")).unwrap()).unwrap(),
+        );
         assert_eq!(s.keys().collect::<Vec<_>>(), ["model", "language"]);
         assert!(!binary_path(&dir).exists());
         assert!(!dir.join("one-statusline").exists());
@@ -504,7 +601,10 @@ mod tests {
         fs::write(dir.join("settings.json"), foreign).unwrap();
         let lines = uninstall_from(&dir, &dir.join("no-state")).unwrap();
         assert!(lines[0].contains("left unchanged"), "{lines:?}");
-        assert_eq!(fs::read_to_string(dir.join("settings.json")).unwrap(), foreign);
+        assert_eq!(
+            fs::read_to_string(dir.join("settings.json")).unwrap(),
+            foreign
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 }

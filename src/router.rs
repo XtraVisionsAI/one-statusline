@@ -57,8 +57,14 @@ pub struct Snapshot {
 /// 返回 (base_url, api_key)。未配置网关或缺少 key 时返回 None。
 fn endpoint(cfg: &Config) -> Option<(String, String)> {
     let nonempty = |k: &str| env::var(k).ok().filter(|v| !v.is_empty());
-    let base = cfg.router_url.clone().or_else(|| nonempty("ANTHROPIC_BASE_URL"))?;
-    let base = base.trim_end_matches('/').trim_end_matches("/v1").to_string();
+    let base = cfg
+        .router_url
+        .clone()
+        .or_else(|| nonempty("ANTHROPIC_BASE_URL"))?;
+    let base = base
+        .trim_end_matches('/')
+        .trim_end_matches("/v1")
+        .to_string();
     // auto 模式下，直连官方 API 不算网关；显式 router 模式则尊重用户的选择。
     if cfg.mode != Mode::Router && host_of(&base).ends_with("anthropic.com") {
         return None;
@@ -78,7 +84,11 @@ pub fn configured(cfg: &Config) -> bool {
 fn host_of(base: &str) -> String {
     let rest = base.split_once("://").map(|(_, r)| r).unwrap_or(base);
     let authority = rest.split(['/', '?']).next().unwrap_or(rest);
-    authority.rsplit('@').next().unwrap_or(authority).to_string()
+    authority
+        .rsplit('@')
+        .next()
+        .unwrap_or(authority)
+        .to_string()
 }
 
 fn cache_path(cfg: &Config, base: &str, key: &str) -> PathBuf {
@@ -116,7 +126,9 @@ fn pick_budget(layers: Vec<Budget>) -> Option<Budget> {
         _ => -1.0,
     };
     // 比例相同时保留靠前的层（key → user → team）。
-    layers.into_iter().reduce(|best, b| if ratio(&b) > ratio(&best) { b } else { best })
+    layers
+        .into_iter()
+        .reduce(|best, b| if ratio(&b) > ratio(&best) { b } else { best })
 }
 
 /// 把缓存记录解析成快照。`cached` 是 `--refresh-router` 写下的
@@ -131,7 +143,12 @@ fn parse(host: String, cached: Option<&Value>) -> Snapshot {
     let ok = http == Some(200);
 
     let error = body.and_then(|b| b.get("error"));
-    let error_str = |k: &str| error.and_then(|e| e.get(k)).and_then(Value::as_str).map(str::to_lowercase);
+    let error_str = |k: &str| {
+        error
+            .and_then(|e| e.get(k))
+            .and_then(Value::as_str)
+            .map(str::to_lowercase)
+    };
     let mut snap = Snapshot {
         host,
         http,
@@ -167,7 +184,10 @@ fn parse(host: String, cached: Option<&Value>) -> Snapshot {
 
     // 服务端时间戳换算到本机时钟：剩余时间以拉取那一刻的 server_time 为准，
     // 之后只用本机时钟计流逝时间，本机与网关的时钟偏差不影响结果。
-    let server_time = body.get("server_time").and_then(Value::as_i64).unwrap_or(fetched_at);
+    let server_time = body
+        .get("server_time")
+        .and_then(Value::as_i64)
+        .unwrap_or(fetched_at);
     let to_local = |t: i64| fetched_at + (t - server_time);
     let flag = |k: &str| body.get(k).and_then(Value::as_bool).unwrap_or(false);
 
@@ -181,7 +201,11 @@ fn parse(host: String, cached: Option<&Value>) -> Snapshot {
             layers
                 .iter()
                 .map(|l| Budget {
-                    scope: l.get("scope").and_then(Value::as_str).unwrap_or("key").to_string(),
+                    scope: l
+                        .get("scope")
+                        .and_then(Value::as_str)
+                        .unwrap_or("key")
+                        .to_string(),
                     period: l.get("period").and_then(Value::as_str).map(String::from),
                     used: l.get("used").and_then(Value::as_f64).unwrap_or(0.0),
                     budget: l.get("budget").and_then(Value::as_f64),
@@ -240,14 +264,19 @@ impl Snapshot {
             Some(404) | Some(405) => Expiry::Unknown,
             Some(code) => Expiry::Invalid(format!("HTTP {code}")),
         };
-        Credential { label: self.host.clone(), expiry }
+        Credential {
+            label: self.host.clone(),
+            expiry,
+        }
     }
 }
 
 fn spawn_refresh(cfg: &Config, cache: &std::path::Path, now: i64) {
     // 简单的防抖锁：多个会话同时渲染时只拉取一次。
     let lock = cache.with_extension("lock");
-    let locked_at = fs::read_to_string(&lock).ok().and_then(|s| s.trim().parse::<i64>().ok());
+    let locked_at = fs::read_to_string(&lock)
+        .ok()
+        .and_then(|s| s.trim().parse::<i64>().ok());
     if locked_at.is_some_and(|t| now - t < LOCK_TTL) {
         return;
     }
@@ -281,7 +310,9 @@ fn detach(cmd: &mut Command) {
 
 /// `--refresh-router` 入口：同步拉取并写缓存。
 pub fn refresh(cfg: &Config) {
-    let Some((base, key)) = endpoint(cfg) else { return };
+    let Some((base, key)) = endpoint(cfg) else {
+        return;
+    };
     let now = now_secs();
 
     let mut api = "key";
@@ -304,10 +335,19 @@ pub fn refresh(cfg: &Config) {
 fn fetch(url: &str, key: &str) -> Option<(i64, Value)> {
     // Windows 10 1803 起系统自带 curl.exe。
     let mut cmd = Command::new("curl");
-    cmd.args(["-sS", "--max-time", "5", "-w", "\n%{http_code}", "-K", "-", url])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+    cmd.args([
+        "-sS",
+        "--max-time",
+        "5",
+        "-w",
+        "\n%{http_code}",
+        "-K",
+        "-",
+        url,
+    ])
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::null());
     hide_console(&mut cmd);
     let mut child = cmd.spawn().ok()?;
     // key 通过 stdin 的 curl 配置传入，不出现在进程参数（ps）里。
@@ -323,7 +363,10 @@ fn fetch(url: &str, key: &str) -> Option<(i64, Value)> {
     }
     let text = String::from_utf8_lossy(&out.stdout);
     let (body, code) = text.rsplit_once('\n')?;
-    Some((code.trim().parse().ok()?, serde_json::from_str(body).unwrap_or(Value::Null)))
+    Some((
+        code.trim().parse().ok()?,
+        serde_json::from_str(body).unwrap_or(Value::Null),
+    ))
 }
 
 #[cfg(test)]
@@ -371,7 +414,10 @@ mod tests {
 
     #[test]
     fn no_cache_is_pending() {
-        assert!(matches!(parse("h".into(), None).credential().expiry, Expiry::Pending));
+        assert!(matches!(
+            parse("h".into(), None).credential().expiry,
+            Expiry::Pending
+        ));
     }
 
     #[test]
@@ -380,7 +426,10 @@ mod tests {
         assert!(matches!(s.credential().expiry, Expiry::Never));
         // user 层 80% 高于 key 层 45.6%。
         let b = s.budget.unwrap();
-        assert_eq!((b.scope.as_str(), b.period.as_deref()), ("user", Some("weekly")));
+        assert_eq!(
+            (b.scope.as_str(), b.period.as_deref()),
+            ("user", Some("weekly"))
+        );
         assert_eq!((b.used, b.budget, b.exhausted), (40.0, Some(50.0), false));
         assert_eq!(b.resets_at, Some(FETCHED + 86400 * 2));
     }
@@ -411,7 +460,10 @@ mod tests {
 
     #[test]
     fn rotated_key_in_grace_period() {
-        let s = key_snap(200, key_body(json!({ "rotated": true, "expires_at": SERVER + 7200 })));
+        let s = key_snap(
+            200,
+            key_body(json!({ "rotated": true, "expires_at": SERVER + 7200 })),
+        );
         assert!(matches!(s.credential().expiry, Expiry::Rotated(Some(t)) if t == FETCHED + 7200));
     }
 
@@ -429,7 +481,11 @@ mod tests {
         assert_eq!(pick(vec![]), None);
         // 都没设预算：显示 key 层用量。
         assert_eq!(
-            pick(vec![layer("key", 1.0, None, false), layer("user", 9.0, None, false)]).as_deref(),
+            pick(vec![
+                layer("key", 1.0, None, false),
+                layer("user", 9.0, None, false)
+            ])
+            .as_deref(),
             Some("key")
         );
         // 只有 team 设了预算。
@@ -444,8 +500,11 @@ mod tests {
         );
         // 用尽的层优先于比例更高但未标记的层。
         assert_eq!(
-            pick(vec![layer("key", 99.0, Some(100.0), false), layer("user", 0.0, Some(0.0), true)])
-                .as_deref(),
+            pick(vec![
+                layer("key", 99.0, Some(100.0), false),
+                layer("user", 0.0, Some(0.0), true)
+            ])
+            .as_deref(),
             Some("user")
         );
     }
@@ -467,21 +526,38 @@ mod tests {
         for code in ["inactive_key", "inactive_owner", "inactive_team"] {
             assert_eq!(err(Some(code), None, ""), "disabled");
         }
-        assert_eq!(err(Some("budget_exceeded"), Some("team"), ""), "over budget (team)");
+        assert_eq!(
+            err(Some("budget_exceeded"), Some("team"), ""),
+            "over budget (team)"
+        );
         assert_eq!(err(Some("budget_exceeded"), None, ""), "over budget");
         assert_eq!(err(Some("ip_not_allowed"), None, ""), "IP not allowed");
         assert_eq!(err(Some("invalid_key"), None, ""), "invalid key");
         // 旧版网关没有 code：退回文本匹配。
         assert_eq!(err(None, None, "API key expired."), "expired");
-        assert_eq!(err(None, None, "API key is inactive: budget_exceeded"), "disabled");
-        assert_eq!(err(None, None, "Budget exceeded for this API key."), "over budget");
-        assert_eq!(err(None, None, "Client address is not allowed for this API key."), "IP not allowed");
+        assert_eq!(
+            err(None, None, "API key is inactive: budget_exceeded"),
+            "disabled"
+        );
+        assert_eq!(
+            err(None, None, "Budget exceeded for this API key."),
+            "over budget"
+        );
+        assert_eq!(
+            err(
+                None,
+                None,
+                "Client address is not allowed for this API key."
+            ),
+            "IP not allowed"
+        );
         assert_eq!(err(None, None, "Invalid API key."), "invalid key");
     }
 
     #[test]
     fn legacy_usage_fallback() {
-        let summary = json!({ "budget_used_mtd": 3.2, "monthly_budget": 50.0, "budget_period": "weekly" });
+        let summary =
+            json!({ "budget_used_mtd": 3.2, "monthly_budget": 50.0, "budget_period": "weekly" });
         // 带 api=usage 标记的，以及升级前没有标记的缓存，都按 /v1/usage 解析。
         for rec in [
             json!({ "fetched_at": FETCHED, "api": "usage", "http": 200, "body": { "summary": summary } }),
@@ -490,7 +566,10 @@ mod tests {
             let s = parse("h".into(), Some(&rec));
             assert!(matches!(s.credential().expiry, Expiry::Valid));
             let b = s.budget.unwrap();
-            assert_eq!((b.used, b.budget, b.period.as_deref()), (3.2, Some(50.0), Some("weekly")));
+            assert_eq!(
+                (b.used, b.budget, b.period.as_deref()),
+                (3.2, Some(50.0), Some("weekly"))
+            );
         }
     }
 

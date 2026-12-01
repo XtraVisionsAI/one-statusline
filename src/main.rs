@@ -83,10 +83,14 @@ fn context_segment(input: &Value) -> Option<String> {
     let cw = input.get("context_window")?;
     let size = cw.get("context_window_size").and_then(Value::as_f64);
     let used = cw.get("current_usage").filter(|u| u.is_object()).map(|u| {
-        ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"]
-            .iter()
-            .filter_map(|k| u.get(k).and_then(Value::as_f64))
-            .sum::<f64>()
+        [
+            "input_tokens",
+            "cache_creation_input_tokens",
+            "cache_read_input_tokens",
+        ]
+        .iter()
+        .filter_map(|k| u.get(k).and_then(Value::as_f64))
+        .sum::<f64>()
     });
     let pct = cw
         .get("used_percentage")
@@ -117,7 +121,12 @@ fn context_segment(input: &Value) -> Option<String> {
     Some(seg("◐", color, &text, color))
 }
 
-fn cost_segment(cfg: &Config, input: &Value, now: i64, router: Option<&router::Snapshot>) -> String {
+fn cost_segment(
+    cfg: &Config,
+    input: &Value,
+    now: i64,
+    router: Option<&router::Snapshot>,
+) -> String {
     let session = input
         .get("cost")
         .and_then(|c| c.get("total_cost_usd"))
@@ -147,7 +156,11 @@ fn cost_segment(cfg: &Config, input: &Value, now: i64, router: Option<&router::S
             _ => "month",
         };
         // user / team 层的用量不只是这把 key 的，标出层名以免误读。
-        let layer = if b.scope == "key" { String::new() } else { format!("{} ", b.scope) };
+        let layer = if b.scope == "key" {
+            String::new()
+        } else {
+            format!("{} ", b.scope)
+        };
         text.push_str(&format!(" · {layer}{period} {}", fmt_usd(b.used)));
         if let Some(limit) = b.budget {
             text.push_str(&format!("/{}", fmt_usd(limit)));
@@ -207,7 +220,14 @@ fn credential_segment(cred: &Credential, now: i64) -> String {
                 None => "rotated, switch key".to_string(),
             };
             // 不到一天就要失效时升级为红色。
-            (text, if rem.is_some_and(|r| r >= 86400) { C_WARN } else { C_BAD })
+            (
+                text,
+                if rem.is_some_and(|r| r >= 86400) {
+                    C_WARN
+                } else {
+                    C_BAD
+                },
+            )
         }
     };
     seg("🔑", color, &format!("{} {}", cred.label, suffix), color)
@@ -276,11 +296,17 @@ fn main() {
     let cwd = str_at(&input, &["workspace", "current_dir"])
         .or_else(|| str_at(&input, &["cwd"]))
         .map(String::from)
-        .or_else(|| env::current_dir().ok().map(|p| p.to_string_lossy().into_owned()))
+        .or_else(|| {
+            env::current_dir()
+                .ok()
+                .map(|p| p.to_string_lossy().into_owned())
+        })
         .unwrap_or_default();
 
     // 只在需要时才调用 git / 读取网关缓存。
-    let git = (cfg.has(Seg::Dir) || cfg.has(Seg::Git)).then(|| git::info(&cwd)).flatten();
+    let git = (cfg.has(Seg::Dir) || cfg.has(Seg::Git))
+        .then(|| git::info(&cwd))
+        .flatten();
     let router_snap = (mode == Mode::Router && (cfg.has(Seg::Cost) || cfg.has(Seg::Credential)))
         .then(|| router::snapshot(&cfg, now))
         .flatten();
@@ -319,7 +345,10 @@ fn main() {
                     Mode::Bedrock => Some(aws::credential(cfg.aws_profile.as_deref())),
                     // 显式 router 模式但缺地址或 key 时要明确提示，而不是悄悄不显示。
                     Mode::Router => Some(router_snap.as_ref().map(|r| r.credential()).unwrap_or(
-                        Credential { label: "router".into(), expiry: Expiry::Invalid("not configured".into()) },
+                        Credential {
+                            label: "router".into(),
+                            expiry: Expiry::Invalid("not configured".into()),
+                        },
                     )),
                     Mode::Plain | Mode::Auto => None,
                 };

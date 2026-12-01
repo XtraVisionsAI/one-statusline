@@ -90,7 +90,14 @@ impl Total {
 }
 
 impl Seg {
-    const ALL: [Seg; 6] = [Seg::Dir, Seg::Git, Seg::Model, Seg::Context, Seg::Cost, Seg::Credential];
+    const ALL: [Seg; 6] = [
+        Seg::Dir,
+        Seg::Git,
+        Seg::Model,
+        Seg::Context,
+        Seg::Cost,
+        Seg::Credential,
+    ];
 
     fn parse(s: &str) -> Option<Self> {
         Some(match s {
@@ -193,10 +200,13 @@ impl Config {
 
     pub fn load(args: Vec<String>) -> Self {
         let get_env = |k: &str| env::var(k).ok().filter(|v| !v.is_empty());
-        let default_file = [".claude/one-statusline/config.toml", ".config/one-statusline/config.toml"]
-            .iter()
-            .map(|p| home().join(p))
-            .find(|p| p.is_file());
+        let default_file = [
+            ".claude/one-statusline/config.toml",
+            ".config/one-statusline/config.toml",
+        ]
+        .iter()
+        .map(|p| home().join(p))
+        .find(|p| p.is_file());
         Self::load_from(args, get_env, default_file)
     }
 
@@ -207,7 +217,11 @@ impl Config {
         default_file: Option<PathBuf>,
     ) -> Self {
         let mut cfg = Self::defaults();
-        cfg.raw_args = args.iter().filter(|a| *a != "--refresh-router").cloned().collect();
+        cfg.raw_args = args
+            .iter()
+            .filter(|a| *a != "--refresh-router")
+            .cloned()
+            .collect();
 
         // 1. 先扫一遍命令行：确定动作和配置文件位置，配置项留到最后应用。
         let mut cli: Vec<(String, String)> = Vec::new();
@@ -236,7 +250,8 @@ impl Config {
                         continue;
                     }
                     // 下一个参数若是另一个选项，说明当前选项漏了值。
-                    let Some(value) = inline.or_else(|| it.next_if(|n| !n.starts_with("--"))) else {
+                    let Some(value) = inline.or_else(|| it.next_if(|n| !n.starts_with("--")))
+                    else {
                         cfg.warnings.push(format!("--{key} requires a value"));
                         continue;
                     };
@@ -257,7 +272,9 @@ impl Config {
         if let Some(path) = path {
             match fs::read_to_string(&path) {
                 Ok(text) => cfg.apply_toml(&text),
-                Err(e) => cfg.warnings.push(format!("cannot read {}: {e}", path.display())),
+                Err(e) => cfg
+                    .warnings
+                    .push(format!("cannot read {}: {e}", path.display())),
             }
             cfg.config_path = Some(path);
         }
@@ -279,8 +296,10 @@ impl Config {
             Ok(t) => t,
             Err(e) => {
                 let msg = e.to_string();
-                self.warnings
-                    .push(format!("invalid config file: {}", msg.lines().next().unwrap_or("")));
+                self.warnings.push(format!(
+                    "invalid config file: {}",
+                    msg.lines().next().unwrap_or("")
+                ));
                 return;
             }
         };
@@ -329,12 +348,21 @@ impl Config {
                 None => Some(invalid("today|month|off")),
             },
             "segments" => {
-                let names: Vec<&str> = val.split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
+                let names: Vec<&str> = val
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .collect();
                 let parsed: Option<Vec<Seg>> = names.iter().map(|n| Seg::parse(n)).collect();
                 match parsed {
                     Some(mut segs) if !segs.is_empty() => {
                         let mut seen = Vec::new();
-                        segs.retain(|s| !seen.contains(s) && { seen.push(*s); true });
+                        segs.retain(|s| {
+                            !seen.contains(s) && {
+                                seen.push(*s);
+                                true
+                            }
+                        });
                         self.segments = segs;
                         None
                     }
@@ -376,7 +404,8 @@ impl Config {
 
     /// `--print-config` 的输出：生效的配置及其问题。`resolved` 是 auto 判定后的模式。
     pub fn describe(&self, resolved: Mode) -> String {
-        let opt = |v: &Option<String>, fallback: &str| v.clone().unwrap_or_else(|| fallback.to_string());
+        let opt =
+            |v: &Option<String>, fallback: &str| v.clone().unwrap_or_else(|| fallback.to_string());
         let segs: Vec<&str> = self.segments.iter().map(|s| s.name()).collect();
         let mut out = format!(
             "config file      : {}\nmode             : {}{}\nsegments         : {}\ncost.total       : {}\nrouter.url       : {}\nrouter.key_env   : {}\nrouter.cache_ttl : {}\naws.profile      : {}\nstate_dir        : {}\n",
@@ -406,12 +435,17 @@ mod tests {
     use super::*;
 
     fn load(args: &[&str], env: &[(&str, &str)], file: Option<&str>) -> Config {
-        let env: Vec<(String, String)> = env.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let env: Vec<(String, String)> = env
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
         let path = file.map(|text| {
             static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
             let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let p = std::env::temp_dir()
-                .join(format!("one-statusline-cfg-{}-{n}.toml", std::process::id()));
+            let p = std::env::temp_dir().join(format!(
+                "one-statusline-cfg-{}-{n}.toml",
+                std::process::id()
+            ));
             fs::write(&p, text).unwrap();
             p
         });
@@ -445,7 +479,10 @@ profile = "work"
     #[test]
     fn defaults_without_any_input() {
         let c = load(&[], &[], None);
-        assert_eq!((c.mode, c.total, c.action), (Mode::Auto, Total::Today, Action::Render));
+        assert_eq!(
+            (c.mode, c.total, c.action),
+            (Mode::Auto, Total::Today, Action::Render)
+        );
         assert_eq!(c.segments, Seg::ALL.to_vec());
         assert!(c.warnings.is_empty());
     }
@@ -464,11 +501,18 @@ profile = "work"
 
     #[test]
     fn precedence_cli_over_env_over_file() {
-        let env = [("ONE_STATUSLINE_MODE", "plain"), ("ONE_STATUSLINE_TOTAL", "off")];
+        let env = [
+            ("ONE_STATUSLINE_MODE", "plain"),
+            ("ONE_STATUSLINE_TOTAL", "off"),
+        ];
         let c = load(&[], &env, Some(FILE));
         assert_eq!((c.mode, c.total), (Mode::Plain, Total::Off));
 
-        let c = load(&["--mode", "bedrock", "--segments=git,ctx"], &env, Some(FILE));
+        let c = load(
+            &["--mode", "bedrock", "--segments=git,ctx"],
+            &env,
+            Some(FILE),
+        );
         assert_eq!((c.mode, c.total), (Mode::Bedrock, Total::Off));
         assert_eq!(c.segments, vec![Seg::Git, Seg::Context]);
         assert!(c.warnings.is_empty(), "{:?}", c.warnings);
@@ -477,7 +521,16 @@ profile = "work"
     #[test]
     fn invalid_values_are_ignored_with_warnings() {
         let c = load(
-            &["--mode", "nope", "--bogus", "x", "--total", "--segments", "dir,wat", "stray"],
+            &[
+                "--mode",
+                "nope",
+                "--bogus",
+                "x",
+                "--total",
+                "--segments",
+                "dir,wat",
+                "stray",
+            ],
             &[],
             Some("mode = \"router\"\nunknown = 1\n[router]\ncache_ttl = 5\nwat = 1\n"),
         );
@@ -502,13 +555,19 @@ profile = "work"
         assert_eq!(c.action, Action::RefreshRouter);
         // 派生子进程时由调用方追加 --refresh-router，这里不重复保留。
         assert_eq!(c.raw_args, vec!["--mode", "router"]);
-        assert_eq!(load(&["--print-config"], &[], None).action, Action::PrintConfig);
+        assert_eq!(
+            load(&["--print-config"], &[], None).action,
+            Action::PrintConfig
+        );
         assert_eq!(load(&["-V"], &[], None).action, Action::Version);
         for flag in ["--help", "-h", "help"] {
             assert_eq!(load(&[flag], &[], None).action, Action::Help);
         }
         let c = load(&["install", "--force"], &[], None);
-        assert_eq!((c.action, c.force, c.warnings.len()), (Action::Install, true, 0));
+        assert_eq!(
+            (c.action, c.force, c.warnings.len()),
+            (Action::Install, true, 0)
+        );
         assert_eq!(load(&["uninstall"], &[], None).action, Action::Uninstall);
         assert!(!load(&["install"], &[], None).force);
     }

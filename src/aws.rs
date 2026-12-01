@@ -90,7 +90,11 @@ fn sso_token(start_url: &str) -> Expiry {
                 .and_then(Value::as_str)
                 .is_some_and(|u| u.trim_end_matches('/') == want)
         });
-        let Some(exp) = v.get("expiresAt").and_then(Value::as_str).and_then(parse_rfc3339) else {
+        let Some(exp) = v
+            .get("expiresAt")
+            .and_then(Value::as_str)
+            .and_then(parse_rfc3339)
+        else {
             continue;
         };
         if url_matches && best.is_none_or(|(b, _)| exp > b) {
@@ -137,7 +141,9 @@ fn web_identity(token_file: &str) -> Expiry {
 
 fn config_section<'a>(profile: &str, config: &'a Ini) -> Option<&'a HashMap<String, String>> {
     if profile == "default" {
-        config.get("default").or_else(|| config.get("profile default"))
+        config
+            .get("default")
+            .or_else(|| config.get("profile default"))
     } else {
         config.get(&format!("profile {profile}"))
     }
@@ -230,15 +236,20 @@ fn on_ec2() -> bool {
     }
     let read = |p: &str| fs::read_to_string(p).unwrap_or_default();
     read("/sys/devices/virtual/dmi/id/sys_vendor").trim() == "Amazon EC2"
-        || read("/sys/devices/virtual/dmi/id/board_asset_tag").trim().starts_with("i-")
-        || read("/sys/hypervisor/uuid").to_ascii_lowercase().starts_with("ec2")
+        || read("/sys/devices/virtual/dmi/id/board_asset_tag")
+            .trim()
+            .starts_with("i-")
+        || read("/sys/hypervisor/uuid")
+            .to_ascii_lowercase()
+            .starts_with("ec2")
 }
 
 /// 配置文件里找不到凭证时，SDK 默认链的后续环节：web identity、容器凭证、EC2 instance role。
 fn default_chain() -> Option<(&'static str, Expiry)> {
-    if let (Some(file), Some(_)) =
-        (nonempty_env("AWS_WEB_IDENTITY_TOKEN_FILE"), nonempty_env("AWS_ROLE_ARN"))
-    {
+    if let (Some(file), Some(_)) = (
+        nonempty_env("AWS_WEB_IDENTITY_TOKEN_FILE"),
+        nonempty_env("AWS_ROLE_ARN"),
+    ) {
         return Some(("aws:web-identity", web_identity(&file)));
     }
     if nonempty_env("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI").is_some()
@@ -258,33 +269,61 @@ fn default_chain() -> Option<(&'static str, Expiry)> {
 pub fn credential(profile_override: Option<&str>) -> Credential {
     // Bedrock API Key（bearer token）优先于 SigV4 凭证。
     if nonempty_env("AWS_BEARER_TOKEN_BEDROCK").is_some() {
-        return Credential { label: "bedrock-key".into(), expiry: Expiry::Unknown };
+        return Credential {
+            label: "bedrock-key".into(),
+            expiry: Expiry::Unknown,
+        };
     }
 
-    let profile = profile_override.map(String::from).or_else(|| nonempty_env("AWS_PROFILE"));
+    let profile = profile_override
+        .map(String::from)
+        .or_else(|| nonempty_env("AWS_PROFILE"));
 
     // 未指定 profile 时，环境变量里的密钥优先（与 AWS SDK 默认链一致）。
     if profile.is_none() {
         if let Some(expiry) = env_keys() {
-            return Credential { label: "aws:env".into(), expiry };
+            return Credential {
+                label: "aws:env".into(),
+                expiry,
+            };
         }
     }
 
     let profile = profile.unwrap_or_else(|| "default".to_string());
     let read = |p: PathBuf| parse_ini(&fs::read_to_string(p).unwrap_or_default());
     let config = read(env_path("AWS_CONFIG_FILE", &[".aws", "config"]));
-    let creds = read(env_path("AWS_SHARED_CREDENTIALS_FILE", &[".aws", "credentials"]));
+    let creds = read(env_path(
+        "AWS_SHARED_CREDENTIALS_FILE",
+        &[".aws", "credentials"],
+    ));
 
     if let Some(expiry) = resolve(&profile, &config, &creds, 0) {
-        let mfa = if needs_mfa(&profile, &config, 0) { "(mfa)" } else { "" };
-        return Credential { label: format!("aws:{profile}{mfa}"), expiry };
+        let mfa = if needs_mfa(&profile, &config, 0) {
+            "(mfa)"
+        } else {
+            ""
+        };
+        return Credential {
+            label: format!("aws:{profile}{mfa}"),
+            expiry,
+        };
     }
     if let Some((label, expiry)) = default_chain() {
-        return Credential { label: label.into(), expiry };
+        return Credential {
+            label: label.into(),
+            expiry,
+        };
     }
     let exists = config_section(&profile, &config).is_some() || creds.contains_key(&profile);
-    let why = if exists { "no credentials" } else { "no such profile" };
-    Credential { label: format!("aws:{profile}"), expiry: Expiry::Invalid(why.to_string()) }
+    let why = if exists {
+        "no credentials"
+    } else {
+        "no such profile"
+    };
+    Credential {
+        label: format!("aws:{profile}"),
+        expiry: Expiry::Invalid(why.to_string()),
+    }
 }
 
 #[cfg(test)]
@@ -399,7 +438,10 @@ aws_secret_access_key = s
         assert!(matches!(r("chained"), Some(Expiry::AutoRefresh)));
         assert!(matches!(r("self"), Some(Expiry::AutoRefresh)));
         // 源凭证有期限：受源凭证限制。
-        assert!(matches!(r("chained-temp"), Some(Expiry::At(1_795_247_895, false))));
+        assert!(matches!(
+            r("chained-temp"),
+            Some(Expiry::At(1_795_247_895, false))
+        ));
         // 需要 MFA：无法自动续期。
         assert!(matches!(r("chained-mfa"), Some(Expiry::Unknown)));
         assert!(matches!(r("chained-twice"), Some(Expiry::Unknown)));

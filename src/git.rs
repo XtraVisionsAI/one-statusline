@@ -39,7 +39,13 @@ pub fn info(cwd: &str) -> Option<Git> {
     }
     let dirs = run(
         cwd,
-        &["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", "--show-toplevel"],
+        &[
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-dir",
+            "--git-common-dir",
+            "--show-toplevel",
+        ],
     )?;
     let mut lines = dirs.lines();
     let (git_dir, common_dir, toplevel) = (lines.next()?, lines.next()?, lines.next()?);
@@ -76,8 +82,14 @@ pub fn info(cwd: &str) -> Option<Git> {
             oid = v;
         } else if let Some(v) = line.strip_prefix("# branch.ab ") {
             let mut it = v.split_whitespace();
-            git.ahead = it.next().and_then(|s| s.trim_start_matches('+').parse().ok()).unwrap_or(0);
-            git.behind = it.next().and_then(|s| s.trim_start_matches('-').parse().ok()).unwrap_or(0);
+            git.ahead = it
+                .next()
+                .and_then(|s| s.trim_start_matches('+').parse().ok())
+                .unwrap_or(0);
+            git.behind = it
+                .next()
+                .and_then(|s| s.trim_start_matches('-').parse().ok())
+                .unwrap_or(0);
         } else if !line.starts_with('#') {
             git.dirty = true;
         }
