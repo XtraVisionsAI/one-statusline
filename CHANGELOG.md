@@ -1,3 +1,9 @@
+## v0.2.1 (2026-12-01)
+
+### Fix
+
+- stop the local ledger from double-counting cost
+
 ## v0.2.0 (2026-11-30)
 
 ### Feat
