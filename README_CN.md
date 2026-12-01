@@ -206,7 +206,7 @@ one-statusline --help
 Claude Code 每次刷新状态栏时，把会话状态以 JSON 传给 stdin，one-statusline 输出一行文本：
 
 - **git** — 两次 `git` 调用（`rev-parse` + `status --porcelain=v2`），带 `--no-optional-locks`，不干扰正在进行的 git 操作。
-- **本地账本** — 把各会话的累计费用按自然日拆成增量，写入 `~/.cache/one-statusline/ledger/`；每个会话各写各的文件，多会话并发无需加锁。超过 62 天的数据自动清理。
+- **本地账本** — 按自然日记录各会话累计费用的起点和最大值（当天费用 = 两者之差），写入 `~/.cache/one-statusline/ledger/`；记账是幂等的，重复渲染、并发渲染、旧进程晚到或中途被杀都不会重复计费，无需加锁。超过 62 天的数据自动清理。
 - **网关数据** — 渲染时只读缓存；缓存过期则派生一个脱离的后台进程用 `curl` 拉取，下次渲染生效。API Key 经 stdin 传给 `curl`，不出现在进程参数里，也不写入缓存。
 
 ## 开发

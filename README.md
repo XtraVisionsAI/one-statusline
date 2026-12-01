@@ -209,7 +209,7 @@ Older one-router versions without `/v1/key` fall back to `GET /v1/usage` automat
 Each time Claude Code refreshes the status line it pipes the session state as JSON to stdin, and one-statusline prints a single line:
 
 - **git** — two `git` calls (`rev-parse` and `status --porcelain=v2`) with `--no-optional-locks`, so it never interferes with a git operation in progress.
-- **Local ledger** — each session's cumulative cost is split into per-day deltas under `~/.cache/one-statusline/ledger/`. Every session writes its own files, so concurrent sessions need no locking. Data older than 62 days is pruned.
+- **Local ledger** — for each session and day, the starting and highest cumulative cost are recorded under `~/.cache/one-statusline/ledger/` (that day's cost is the difference). Recording is idempotent, so repeated, concurrent, late-arriving or killed renders never double-count, and no locking is needed. Data older than 62 days is pruned.
 - **Gateway data** — rendering only reads a cache. When the cache is stale, a detached background process fetches fresh data with `curl` for the next render. The API key is passed to `curl` over stdin, so it never appears in process arguments and is never written to the cache.
 
 ## Development
